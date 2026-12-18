@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 import yaml
 
-dist = Path("dist").resolve()
+dist = Path("frontend/dist").resolve()
 origin = "https://sorted.example.org"
 rules = json.loads(Path("amplify-rewrites.json").read_text())
 spec = yaml.safe_load(Path("customHttp.yml").read_text())["customHeaders"][0]
