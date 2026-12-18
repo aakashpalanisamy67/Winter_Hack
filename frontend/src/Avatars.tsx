@@ -29,7 +29,7 @@ export function SilhouetteAvatar({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 36 36"
+      viewBox="-3 -3 42 42"
       fill="none"
       role="img"
       aria-label={option.label}
@@ -78,4 +78,26 @@ export function SilhouetteAvatar({
       )}
     </svg>
   );
+}
+
+export function ProfileAvatar({
+  id = "santa",
+  image,
+  size = 28,
+}: {
+  id?: AvatarId;
+  image?: string | null;
+  size?: number;
+}) {
+  if (image && image.startsWith("data:image/")) {
+    return (
+      <img
+        src={image}
+        alt="Profile picture"
+        className="avatar-img"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return <SilhouetteAvatar id={id} size={size} />;
 }

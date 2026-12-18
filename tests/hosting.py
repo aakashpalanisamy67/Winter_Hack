@@ -93,8 +93,8 @@ with sync_playwright() as driver:
         assert response.header_value("x-frame-options") == "DENY"
         assert "camera=()" in response.header_value("permissions-policy")
         if suffix == "/":
-            assert page.locator("img").evaluate(
-                "el=>el.naturalWidth > 0 && el.alt.length > 0"
+            assert page.locator("model-viewer").evaluate(
+                "el=>el.getAttribute('src') === '/santa.glb' && (el.getAttribute('alt') || '').length > 0"
             )
 
     # Exercise cloud-only forms without contacting Cognito or simulating a successful reset.

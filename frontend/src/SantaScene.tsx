@@ -41,19 +41,32 @@ export function SantaScene({
   mvRef: RefObject<ModelViewerElement | null>;
 }) {
   const [hasModel, setHasModel] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     const isJsdom =
       typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
     if (!isJsdom && typeof customElements !== "undefined") {
-      import("@google/model-viewer").catch(() => {});
+      import("@google/model-viewer").catch(() => {
+        if (active) setFailed(true);
+      });
     }
     const el = mvRef.current;
     if (!el) return;
     if (el.loaded) setHasModel(true);
-    const ok = () => active && setHasModel(true);
-    const bad = () => active && setHasModel(false);
+    const ok = () => {
+      if (active) {
+        setFailed(false);
+        setHasModel(true);
+      }
+    };
+    const bad = () => {
+      if (active) {
+        setHasModel(false);
+        setFailed(true);
+      }
+    };
     el.addEventListener("load", ok);
     el.addEventListener("error", bad);
     return () => {
@@ -65,26 +78,27 @@ export function SantaScene({
 
   return (
     <div className={"santa" + (hasModel ? " has-model" : "")}>
-      <model-viewer
-        ref={mvRef}
-        src="/santa.glb"
-        alt="3D Santa"
-        disable-zoom=""
-        disable-pan=""
-        interaction-prompt="none"
-        camera-orbit={BASE_ORBIT}
-        camera-target="-0.04m 0.68m 0"
-        field-of-view="26deg"
-        min-field-of-view="26deg"
-        max-field-of-view="26deg"
-        environment-image="neutral"
-        exposure="1.15"
-        shadow-intensity="0"
-        interpolation-decay="80"
-        loading="eager"
-        reveal="auto"
-      />
-      <img className="fallback" src="/santa.svg" alt="Santa" />
+      {!failed && (
+        <model-viewer
+          ref={mvRef}
+          src="/santa.glb"
+          alt="3D Santa"
+          disable-zoom=""
+          disable-pan=""
+          interaction-prompt="none"
+          camera-orbit={BASE_ORBIT}
+          camera-target="-0.04m 0.68m 0"
+          field-of-view="26deg"
+          min-field-of-view="26deg"
+          max-field-of-view="26deg"
+          environment-image="neutral"
+          exposure="1.15"
+          shadow-intensity="0"
+          interpolation-decay="80"
+          loading="eager"
+          reveal="auto"
+        />
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import "@fontsource/fraunces/latin-600.css";
 import "@fontsource/fraunces/latin-600-italic.css";
 import "./style.css";
 import { monitor } from "./sessionTimeout";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -24,8 +24,9 @@ import { Brand, Home } from "./Home";
 import { auth, authenticated, logout, local, api } from "./service";
 import { Form, Field, Dashboard, Create, Join, Exchange } from "./events";
 import { Profile } from "./Profile";
+import { Snowfall } from "./Snowfall";
 import {
-  SilhouetteAvatar,
+  ProfileAvatar,
   pickDefaultAvatar,
   type AvatarId,
 } from "./Avatars";
@@ -51,7 +52,7 @@ function PasswordInput({
   const [visible, setVisible] = useState(false);
   const inputId = "pw-" + name;
   return (
-    <div className="stack gap-1">
+    <div className="field-group">
       <label htmlFor={inputId}>
         {label}
         <span className="required" aria-hidden="true" />
@@ -69,12 +70,31 @@ function PasswordInput({
         />
         <button
           type="button"
-          className="pw-toggle"
-          aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
+          className={"pw-toggle" + (visible ? " is-visible" : "")}
+          aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
+          title={visible ? "Hide password" : "Show password"}
           onClick={() => setVisible((v) => !v)}
         >
-          {visible ? "Hide" : "Show"}
+          <svg
+            className="eye-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              className="eye-outline"
+              d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
+            />
+            <circle className="eye-pupil" cx="12" cy="12" r="3" />
+            <line className="eye-slash" x1="3" y1="3" x2="21" y2="21" />
+          </svg>
         </button>
       </div>
     </div>
@@ -271,10 +291,12 @@ function Login({
 function ProfileMenu({
   profile,
   avatarId,
+  avatarImage,
   onSignOut,
 }: {
   profile: { name: string; email: string } | null;
   avatarId: AvatarId;
+  avatarImage?: string | null;
   onSignOut: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -307,13 +329,13 @@ function ProfileMenu({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <SilhouetteAvatar id={avatarId} size={24} />
+        <ProfileAvatar id={avatarId} image={avatarImage} size={40} />
       </button>
       {open && (
         <div className="profile-dropdown" role="menu" aria-label="Account options">
           <div className="profile-dropdown-meta">
             <span className="profile-dropdown-avatar">
-              <SilhouetteAvatar id={avatarId} size={22} />
+              <ProfileAvatar id={avatarId} image={avatarImage} size={36} />
             </span>
             <div>
               <strong className="block">{profile?.name || "Account"}</strong>
@@ -349,6 +371,7 @@ export function App() {
     [pendingInvite, setPendingInvite] = useState<string | null>(null),
     [theme, setTheme] = useState<"red" | "cream">("red"),
     [avatarOverride, setAvatarOverride] = useState<AvatarId | null>(null),
+    [avatarImage, setAvatarImage] = useState<string | null>(null),
     [profileMeta, setProfileMeta] = useState<{
       name: string;
       email: string;
@@ -357,15 +380,6 @@ export function App() {
     go = useNavigate();
   const activeAvatar: AvatarId =
     avatarOverride ?? pickDefaultAvatar(profileMeta?.email || profileMeta?.name);
-  const ambientFlakes = useMemo(
-    () =>
-      Array.from({ length: 24 }, (_, idx) => ({
-        left: ((idx * 41) % 100) + "%",
-        delay: -((idx * 1.7) % 10) + "s",
-        dur: 9 + (idx % 5) * 1.5 + "s",
-      })),
-    [],
-  );
   const routeInvite =
     loc.pathname === "/join"
       ? new URLSearchParams(loc.hash.slice(1)).get("code") ||
@@ -437,6 +451,7 @@ export function App() {
     <ProfileMenu
       profile={profileMeta}
       avatarId={activeAvatar}
+      avatarImage={avatarImage}
       onSignOut={signOut}
     />
   ) : null;
@@ -460,18 +475,7 @@ export function App() {
           >
             <path d="M60 140c40-50 130-70 200-40s90 90 40 140-120 60-170 20S30 190 60 140zM380 90c50-40 150-30 200 20s20 110-40 130-140-10-170-60 0-60 10-90zM640 150c60-60 190-50 260 10s30 130-40 150-170 0-210-60 -30-60-10-100z" />
           </svg>
-          <div className="ambient-snow">
-            {ambientFlakes.map((f, i) => (
-              <i
-                key={i}
-                style={{
-                  left: f.left,
-                  animationDelay: f.delay,
-                  animationDuration: f.dur,
-                }}
-              />
-            ))}
-          </div>
+          <Snowfall className="snowfall-inner" />
         </div>
       )}
       {!isHome && (
@@ -534,7 +538,9 @@ export function App() {
                     onSignOut={signOut}
                     onProfileUpdate={setProfileMeta}
                     avatarId={activeAvatar}
+                    avatarImage={avatarImage}
                     onAvatarChange={setAvatarOverride}
+                    onAvatarImageChange={setAvatarImage}
                   />
                 }
               />
