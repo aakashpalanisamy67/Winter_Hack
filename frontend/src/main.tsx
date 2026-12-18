@@ -1,6 +1,15 @@
+import "@fontsource/berkshire-swash";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-600.css";
+import "@fontsource/dm-sans/latin-700.css";
+import "@fontsource/fraunces/latin-600.css";
+import "@fontsource/fraunces/latin-600-italic.css";
 import "./style.css";
 import { monitor } from "./sessionTimeout";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -12,8 +21,14 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Brand, Home } from "./Home";
-import { auth, authenticated, logout, local } from "./service";
+import { auth, authenticated, logout, local, api } from "./service";
 import { Form, Field, Dashboard, Create, Join, Exchange } from "./events";
+import { Profile } from "./Profile";
+import {
+  SilhouetteAvatar,
+  pickDefaultAvatar,
+  type AvatarId,
+} from "./Avatars";
 
 const STRICT_EMAIL =
   /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
@@ -34,12 +49,16 @@ function PasswordInput({
   onInput?: (v: string) => void;
 }) {
   const [visible, setVisible] = useState(false);
+  const inputId = "pw-" + name;
   return (
-    <label>
-      {label}
-      <span className="required" aria-hidden="true" />
+    <div className="stack gap-1">
+      <label htmlFor={inputId}>
+        {label}
+        <span className="required" aria-hidden="true" />
+      </label>
       <div className="pw-wrap">
         <input
+          id={inputId}
           name={name}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
@@ -58,7 +77,7 @@ function PasswordInput({
           {visible ? "Hide" : "Show"}
         </button>
       </div>
-    </label>
+    </div>
   );
 }
 
@@ -249,12 +268,104 @@ function Login({
     </section>
   );
 }
+function ProfileMenu({
+  profile,
+  avatarId,
+  onSignOut,
+}: {
+  profile: { name: string; email: string } | null;
+  avatarId: AvatarId;
+  onSignOut: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node))
+        setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="profile-menu-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="profile-avatar-btn"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <SilhouetteAvatar id={avatarId} size={24} />
+      </button>
+      {open && (
+        <div className="profile-dropdown" role="menu" aria-label="Account options">
+          <div className="profile-dropdown-meta">
+            <span className="profile-dropdown-avatar">
+              <SilhouetteAvatar id={avatarId} size={22} />
+            </span>
+            <div>
+              <strong className="block">{profile?.name || "Account"}</strong>
+              {profile?.email && <small>{profile.email}</small>}
+            </div>
+          </div>
+          <Link
+            to="/profile"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+          >
+            Profile
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              void onSignOut();
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function App() {
   const [signed, set] = useState<boolean>(),
     [error, fail] = useState(""),
     [pendingInvite, setPendingInvite] = useState<string | null>(null),
+    [theme, setTheme] = useState<"red" | "cream">("red"),
+    [avatarOverride, setAvatarOverride] = useState<AvatarId | null>(null),
+    [profileMeta, setProfileMeta] = useState<{
+      name: string;
+      email: string;
+    } | null>(null),
     loc = useLocation(),
     go = useNavigate();
+  const activeAvatar: AvatarId =
+    avatarOverride ?? pickDefaultAvatar(profileMeta?.email || profileMeta?.name);
+  const ambientFlakes = useMemo(
+    () =>
+      Array.from({ length: 24 }, (_, idx) => ({
+        left: ((idx * 41) % 100) + "%",
+        delay: -((idx * 1.7) % 10) + "s",
+        dur: 9 + (idx % 5) * 1.5 + "s",
+      })),
+    [],
+  );
   const routeInvite =
     loc.pathname === "/join"
       ? new URLSearchParams(loc.hash.slice(1)).get("code") ||
@@ -272,9 +383,21 @@ export function App() {
   const manager = useRef<ReturnType<typeof monitor> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!signed) return;
+    if (!signed) {
+      setProfileMeta(null);
+      return;
+    }
     const instance = monitor(show);
     manager.current = instance;
+    api("/me")
+      .then((res) => {
+        if (res?.profile)
+          setProfileMeta({
+            name: res.profile.name,
+            email: res.profile.email,
+          });
+      })
+      .catch(() => {});
     return () => {
       instance.stop();
       manager.current = null;
@@ -309,42 +432,76 @@ export function App() {
   useEffect(() => {
     if (!loc.hash || loc.pathname !== "/") window.scrollTo(0, 0);
   }, [loc]);
+  const isHome = loc.pathname === "/";
+  const profileMenuNode = signed ? (
+    <ProfileMenu
+      profile={profileMeta}
+      avatarId={activeAvatar}
+      onSignOut={signOut}
+    />
+  ) : null;
+  const themeToggleBtn = (
+    <button
+      type="button"
+      className="pill"
+      onClick={() => setTheme((t) => (t === "red" ? "cream" : "red"))}
+    >
+      {theme === "red" ? "Switch to cream" : "Switch to red"}
+    </button>
+  );
   return (
-    <>
-      <header>
-        <Brand />
-        {loc.pathname === "/" && (
-          <nav>
-            <a href="#how">How it works</a>
-            <a href="#features">Features</a>
-            <a href="#privacy">Privacy</a>
-          </nav>
-        )}
-        <div className="flex items-center gap-5 font-bold">
-          {signed ? (
-            <>
-              <Link to="/dashboard">My events</Link>
-              <button onClick={signOut}>Sign out</button>
-            </>
-          ) : (
-            loc.pathname === "/" && (
-              <>
-                <Link to="/login">Sign In</Link>
-                <Link className="btn dark" to="/create">
-                  Get Started
-                </Link>
-              </>
-            )
-          )}
+    <div className="app-shell" data-theme={theme}>
+      {!isHome && (
+        <div className="ambient-backdrop" aria-hidden="true">
+          <svg
+            className="ambient-map"
+            viewBox="0 0 1000 400"
+            preserveAspectRatio="xMidYMax slice"
+          >
+            <path d="M60 140c40-50 130-70 200-40s90 90 40 140-120 60-170 20S30 190 60 140zM380 90c50-40 150-30 200 20s20 110-40 130-140-10-170-60 0-60 10-90zM640 150c60-60 190-50 260 10s30 130-40 150-170 0-210-60 -30-60-10-100z" />
+          </svg>
+          <div className="ambient-snow">
+            {ambientFlakes.map((f, i) => (
+              <i
+                key={i}
+                style={{
+                  left: f.left,
+                  animationDelay: f.delay,
+                  animationDuration: f.dur,
+                }}
+              />
+            ))}
+          </div>
         </div>
-      </header>
+      )}
+      {!isHome && (
+        <header className="site-header">
+          <div className="flex items-center gap-4">
+            <Brand />
+            {signed && (
+              <Link className="pill" to="/dashboard">
+                My events
+              </Link>
+            )}
+          </div>
+          <div className="flex items-center gap-3 font-bold">
+            {themeToggleBtn}
+            {profileMenuNode}
+          </div>
+        </header>
+      )}
       {error && (
         <p className="wrap error" role="alert">
           {error}
         </p>
       )}
-      {loc.pathname === "/" ? (
-        <Home />
+      {isHome ? (
+        <Home
+          signed={!!signed}
+          profileMenu={profileMenuNode}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
       ) : (
         <main key={loc.pathname + loc.search + loc.hash}>
           {signed === undefined ? (
@@ -370,6 +527,17 @@ export function App() {
               <Route path="/create" element={<Create />} />
               <Route path="/join" element={<Join />} />
               <Route path="/event/:id" element={<Exchange />} />
+              <Route
+                path="/profile"
+                element={
+                  <Profile
+                    onSignOut={signOut}
+                    onProfileUpdate={setProfileMeta}
+                    avatarId={activeAvatar}
+                    onAvatarChange={setAvatarOverride}
+                  />
+                }
+              />
               <Route path="*" element={<Navigate replace to="/dashboard" />} />
             </Routes>
           )}
@@ -405,7 +573,7 @@ export function App() {
         <Brand />
         <small>© {new Date().getFullYear()} Secret Santa, Sorted</small>
       </footer>
-    </>
+    </div>
   );
 }
 // Keep previously shared query links usable. New invitations use fragments only.

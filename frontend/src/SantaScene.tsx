@@ -1,0 +1,90 @@
+import { useEffect, useState, type RefObject } from "react";
+
+export type ModelViewerElement = HTMLElement & {
+  loaded?: boolean;
+  cameraOrbit?: string;
+};
+
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "model-viewer": React.DetailedHTMLProps<
+        React.HTMLAttributes<ModelViewerElement> & {
+          src?: string;
+          alt?: string;
+          "disable-zoom"?: string;
+          "disable-pan"?: string;
+          "interaction-prompt"?: string;
+          "camera-orbit"?: string;
+          "camera-target"?: string;
+          "field-of-view"?: string;
+          "min-field-of-view"?: string;
+          "max-field-of-view"?: string;
+          "environment-image"?: string;
+          exposure?: string;
+          "shadow-intensity"?: string;
+          "interpolation-decay"?: string;
+          loading?: string;
+          reveal?: string;
+        },
+        ModelViewerElement
+      >;
+    }
+  }
+}
+
+export const BASE_ORBIT = "0deg 86deg 1.6m";
+
+export function SantaScene({
+  mvRef,
+}: {
+  mvRef: RefObject<ModelViewerElement | null>;
+}) {
+  const [hasModel, setHasModel] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const isJsdom =
+      typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
+    if (!isJsdom && typeof customElements !== "undefined") {
+      import("@google/model-viewer").catch(() => {});
+    }
+    const el = mvRef.current;
+    if (!el) return;
+    if (el.loaded) setHasModel(true);
+    const ok = () => active && setHasModel(true);
+    const bad = () => active && setHasModel(false);
+    el.addEventListener("load", ok);
+    el.addEventListener("error", bad);
+    return () => {
+      active = false;
+      el.removeEventListener("load", ok);
+      el.removeEventListener("error", bad);
+    };
+  }, [mvRef]);
+
+  return (
+    <div className={"santa" + (hasModel ? " has-model" : "")}>
+      <model-viewer
+        ref={mvRef}
+        src="/santa.glb"
+        alt="3D Santa"
+        disable-zoom=""
+        disable-pan=""
+        interaction-prompt="none"
+        camera-orbit={BASE_ORBIT}
+        camera-target="-0.05m 0.6m 0"
+        field-of-view="30deg"
+        min-field-of-view="30deg"
+        max-field-of-view="30deg"
+        environment-image="neutral"
+        exposure="1.15"
+        shadow-intensity="0"
+        interpolation-decay="80"
+        loading="eager"
+        reveal="auto"
+      />
+      <img className="fallback" src="/santa.svg" alt="Santa" />
+    </div>
+  );
+}

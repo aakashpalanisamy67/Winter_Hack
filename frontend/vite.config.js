@@ -23,7 +23,7 @@ export default {
             injectTo: "head-prepend",
             attrs: {
               "http-equiv": "Content-Security-Policy",
-              content: "connect-src 'self' " + targets,
+              content: "connect-src 'self' blob: " + targets,
             },
           },
         ];

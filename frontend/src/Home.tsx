@@ -1,124 +1,156 @@
+import "./santa-hero.css";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Gift } from "lucide-react";
 import {
-  Gift,
-  ArrowRight,
-  Users,
-  Shuffle,
-  ShieldCheck,
-  Plus,
-  Ticket,
-  Snowflake,
-  LockKeyhole,
-  HeartHandshake,
-} from "lucide-react";
-import Present from "./Present";
+  BASE_ORBIT,
+  SantaScene,
+  type ModelViewerElement,
+} from "./SantaScene";
+
 export function Brand() {
   return (
     <Link className="brand" to="/">
-      <Gift size={33} strokeWidth={2.3} />
+      <Gift size={30} strokeWidth={2.3} />
       Secret Santa, Sorted
     </Link>
   );
 }
-export function Home() {
+
+export function Home({
+  signed = false,
+  profileMenu,
+  theme = "red",
+  onThemeChange,
+}: {
+  signed?: boolean;
+  profileMenu?: ReactNode;
+  theme?: "red" | "cream";
+  onThemeChange?: (t: "red" | "cream") => void;
+}) {
+  const [localTheme, setLocalTheme] = useState<"red" | "cream">("red");
+  const activeTheme = onThemeChange ? theme : localTheme;
+  const toggleTheme = () => {
+    const next = activeTheme === "red" ? "cream" : "red";
+    if (onThemeChange) onThemeChange(next);
+    else setLocalTheme(next);
+  };
+  const stage = useRef<HTMLElement>(null);
+  const mv = useRef<ModelViewerElement>(null);
+
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: 46 }, () => ({
+        left: Math.random() * 100 + "%",
+        delay: -Math.random() * 9 + "s",
+        dur: 7 + Math.random() * 6 + "s",
+        scale: 0.5 + Math.random() * 1.1,
+      })),
+    [],
+  );
+
+  // Santa turns slightly toward the pointer (flip the minus sign to reverse)
+  const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!stage.current || !mv.current) return;
+    const r = stage.current.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    mv.current.cameraOrbit = `${-x * 40}deg ${86 + y * 8}deg 1.6m`;
+  };
+  const onLeave = () => {
+    if (mv.current) mv.current.cameraOrbit = BASE_ORBIT;
+  };
+
   return (
-    <div role="main">
-      <section className="hero wrap">
-        <div>
-          <div className="eyebrow flex items-center gap-2">
-            <Snowflake size={18} /> Gift exchange planner
+    <div className="santa-hero-shell" data-theme={activeTheme} role="main">
+      <main
+        className="stage"
+        ref={stage}
+        data-theme={activeTheme}
+        onPointerMove={onMove}
+        onPointerLeave={onLeave}
+      >
+        <svg
+          className="map"
+          viewBox="0 0 1000 400"
+          preserveAspectRatio="xMidYMax slice"
+          aria-hidden="true"
+        >
+          <path d="M60 140c40-50 130-70 200-40s90 90 40 140-120 60-170 20S30 190 60 140zM380 90c50-40 150-30 200 20s20 110-40 130-140-10-170-60 0-60 10-90zM640 150c60-60 190-50 260 10s30 130-40 150-170 0-210-60 -30-60-10-100z" />
+        </svg>
+        <div className="orbit" />
+        <div className="snow" aria-hidden="true">
+          {flakes.map((f, i) => (
+            <i
+              key={i}
+              style={{
+                left: f.left,
+                animationDelay: f.delay,
+                animationDuration: f.dur,
+                scale: String(f.scale),
+              }}
+            />
+          ))}
+        </div>
+
+        <nav>
+          <div className="nav-l">
+            <Link className="logo" to="/">
+              Secret Santa, Sorted
+            </Link>
           </div>
-          <h1>
-            Secret Santa,
-            <br />
-            <em>Sorted.</em>
-          </h1>
+          <div className="nav-r">
+            {signed ? (
+              <>
+                <Link className="pill solid" to="/dashboard">
+                  My events
+                </Link>
+                {profileMenu}
+              </>
+            ) : (
+              <>
+                <Link className="pill" to="/login">
+                  Log in
+                </Link>
+                <Link className="pill solid" to="/join">
+                  Join
+                </Link>
+              </>
+            )}
+          </div>
+        </nav>
+
+        <h1>Secret Santa</h1>
+
+        <SantaScene mvRef={mv} />
+
+        <Link className="gift" to={signed ? "/dashboard" : "/create"}>
+          Gift
+          <br />
+          ideas
+        </Link>
+
+        <section className="info">
+          <h2>Invite friends and family</h2>
           <p>
-            Invite your group, draw names privately, and share wishlists. Plan
-            one gift exchange, even when everyone lives miles apart.
+            Draw names, set a budget and swap gifts online. Everyone gets a
+            match and nobody peeks.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Link className="btn" to="/create">
-              <Plus />
-              Create an Event
-            </Link>
-            <Link className="btn outline" to="/join">
-              <Ticket />
-              Join an Event
-            </Link>
-          </div>
-          <small className="flex gap-2 items-center mt-6">
-            <ShieldCheck size={18} /> Only you can reveal your recipient.
-          </small>
-        </div>
-        <Present />
-      </section>
-      {[
-        [
-          [
-            "Create your event",
-            "Set a budget, pick a date, and invite your favorite people.",
-            Users,
-          ],
-          [
-            "Draw names",
-            "Add pairing rules and let everyone reveal their own match.",
-            Shuffle,
-          ],
-          [
-            "Exchange gifts",
-            "Share wishlist ideas and track gifts all the way to delivery.",
-            Gift,
-          ],
-        ],
-        [
-          [
-            "Private wishlists",
-            "Only you and your assigned giver can read your list.",
-            LockKeyhole,
-          ],
-          [
-            "Flexible pairings",
-            "Keep selected pairs apart with one-way or mutual rules.",
-            Shuffle,
-          ],
-          [
-            "Last-minute changes",
-            "If someone leaves, we try to preserve the matches already seen.",
-            HeartHandshake,
-          ],
-        ],
-      ].map((cards, i) => (
-        <section key={i} className="band" id={i ? "features" : "how"}>
-          <div className="wrap">
-            <h2>{i ? "Built for real groups" : "How it works"}</h2>
-            <div className="grid md:grid-cols-3 gap-6">
-              {cards.map(([title, desc, Icon], j) => (
-                <article key={String(title)}>
-                  <span className="badge">
-                    <Icon size={28} />
-                  </span>
-                  {!i && <b>0{j + 1}</b>}
-                  <h3>{String(title)}</h3>
-                  <p>{String(desc)}</p>
-                </article>
-              ))}
-            </div>
-          </div>
+          <Link to="/join">Invite friends</Link>
         </section>
-      ))}
-      <section className="band" id="privacy">
-        <div className="wrap text-center">
-          <h2>Keep the surprise a secret</h2>
-          <p className="mx-auto mb-7 max-w-xl">
-            Even organizers only see their own match. They can follow group
-            progress without seeing who’s giving to whom.
-          </p>
-          <Link className="btn" to="/create">
-            Get Started <ArrowRight />
-          </Link>
-        </div>
-      </section>
+
+        <Link className="cta" to="/create">
+          Create Secret Santa
+        </Link>
+      </main>
+
+      <button
+        type="button"
+        className="pill solid toggle"
+        onClick={toggleTheme}
+      >
+        {activeTheme === "red" ? "Switch to cream" : "Switch to red"}
+      </button>
     </div>
   );
 }

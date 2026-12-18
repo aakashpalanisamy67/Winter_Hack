@@ -156,9 +156,11 @@ def signup(p, i):
     click(p, "Create an account")
     if not i:
         check(p, "registration")
+    fill(p, "Display name", names[i])
     fill(p, "Email", names[i] + "@example.org")
-    fill(p, "Password", password)
-    p.locator("form button").click()
+    p.get_by_label("Password", exact=True).fill(password)
+    p.get_by_label("Confirm password", exact=True).fill(password)
+    p.locator("form button.btn").click()
 
 
 def fresh(p):
@@ -176,22 +178,24 @@ def run():
     a.screenshot(path=out / "desktop.png")
     a.keyboard.press("Tab")
     assert a.evaluate(
-        'document.activeElement.matches("header .brand") && getComputedStyle(document.activeElement).outlineStyle!="none"'
+        'document.activeElement.matches("nav .logo") && getComputedStyle(document.activeElement).outlineStyle!="none"'
     )
-    a.locator("header .btn").click()
+    a.locator("nav .pill").first.click()
     visible(a, "Create an account")
     check(a, "login")
     a.locator("footer a").click()
-    click(a, "Sign In")
+    click(a, "Log in")
     signup(a, 0)
     visible(a, "My exchanges")
     check(a, "empty-dashboard")
-    click(a, "Sign out")
+    expect(a.get_by_role("button", name="Sign out")).to_have_count(0)
+    a.get_by_role("button", name="Account menu").click()
+    a.get_by_role("menuitem", name="Sign out").click()
     visible(a, "Create an account")
-    click(a, "Get Started")
     fill(a, "Email", names[0] + "@example.org")
-    fill(a, "Password", password)
-    a.locator("form button").click()
+    a.get_by_label("Password", exact=True).fill(password)
+    a.locator("form button.btn").click()
+    click(a, "Create an Event")
     visible(a, "Create an event")
     check(a, "create")
     fill(a, "Event name", "Test <b> & 🎄")
@@ -212,7 +216,7 @@ def run():
     assert not a.locator("main h2 b").count()
     a.context.grant_permissions(["clipboard-read", "clipboard-write"])
     click(a, "Copy link")
-    visible(a, "Invitation link copied")
+    visible(a, "Link copied")
     invite = a.evaluate("navigator.clipboard.readText()")
     assert invite == a.get_by_label("Invitation link").input_value()
     assert "/join#code=" in invite
@@ -255,7 +259,7 @@ def run():
         fill(p, "Gift name", "idea" + str(i))
         fill(p, "Product URL", product)
         fill(p, "Category", "Books")
-        fill(p, "Estimated price", "15.50")
+        p.get_by_label("Estimated price", exact=False).fill("15.50")
         fill(p, "Personal interests", "Art")
         click(p, "Save wishlist")
         visible(p, "Wishlist saved")

@@ -1,0 +1,247 @@
+.santa-hero-shell {
+  font-family: var(--font-body);
+  background: var(--bg);
+  min-height: 100vh;
+}
+.santa-hero-shell .stage {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  min-height: 600px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  transition: background 0.5s, color 0.5s;
+}
+.santa-hero-shell .map {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 70%;
+  opacity: 1;
+}
+.santa-hero-shell .map path {
+  fill: var(--map);
+  transition: fill 0.5s;
+}
+.santa-hero-shell nav {
+  position: absolute;
+  top: 28px;
+  left: 44px;
+  right: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 20;
+}
+.santa-hero-shell .nav-l {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.santa-hero-shell .logo {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.santa-hero-shell .nav-r {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.santa-hero-shell .pill {
+  font: 500 14px var(--font-serif);
+  padding: 10px 20px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.santa-hero-shell .pill.solid {
+  background: var(--btn);
+  color: var(--btn-ink);
+  border-color: var(--btn);
+}
+.santa-hero-shell h1 {
+  position: absolute;
+  top: 13%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 400 clamp(56px, 13vw, 150px) / 1.05 var(--font-display);
+  z-index: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  margin: 0;
+  color: var(--ink);
+}
+.santa-hero-shell .santa {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(520px, 58%);
+  aspect-ratio: 1 / 1.1;
+  z-index: 2;
+  filter: drop-shadow(0 30px 40px rgba(120, 20, 20, 0.25));
+}
+.santa-hero-shell .santa .fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.santa-hero-shell .santa model-viewer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s;
+  --poster-color: transparent;
+  background: transparent;
+  animation: santa-bob 6s ease-in-out infinite;
+}
+@keyframes santa-bob {
+  50% {
+    translate: 0 -8px;
+  }
+}
+.santa-hero-shell .santa.has-model model-viewer {
+  opacity: 1;
+}
+.santa-hero-shell .santa.has-model .fallback {
+  display: none;
+}
+.santa-hero-shell .info {
+  position: absolute;
+  right: 7%;
+  top: 52%;
+  width: min(260px, 26%);
+  z-index: 3;
+}
+.santa-hero-shell .info h2 {
+  font: 600 clamp(24px, 3vw, 34px) / 1.15 var(--font-serif);
+  margin: 0 0 12px 0;
+  color: var(--ink);
+}
+.santa-hero-shell .info p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0 0 18px 0;
+  opacity: 1;
+}
+.santa-hero-shell .info a {
+  font: 600 14px var(--font-serif);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.santa-hero-shell .gift {
+  position: absolute;
+  left: 19%;
+  top: 56%;
+  width: 78px;
+  height: 78px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font: 600 13px / 1.2 var(--font-serif);
+  transform: rotate(-14deg);
+  z-index: 3;
+  color: var(--ink);
+  text-decoration: none;
+}
+.santa-hero-shell .cta {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 4;
+  font: 600 18px var(--font-serif);
+  padding: 18px 36px;
+  border-radius: 99px;
+  border: 0;
+  background: var(--btn);
+  color: var(--btn-ink);
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s;
+  text-decoration: none;
+}
+.santa-hero-shell .cta:hover {
+  transform: translateX(-50%) translateY(-2px);
+}
+.santa-hero-shell .orbit {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -40%;
+  height: 80%;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+.santa-hero-shell[data-theme="red"] .orbit {
+  opacity: 1;
+}
+.santa-hero-shell .snow i {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+  animation: santa-fall 9s linear infinite;
+}
+.santa-hero-shell[data-theme="cream"] .snow i {
+  background: #d9d3c8;
+  box-shadow: none;
+}
+.santa-hero-shell .toggle {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 10;
+}
+@media (prefers-reduced-motion: reduce) {
+  .santa-hero-shell .snow i,
+  .santa-hero-shell .santa model-viewer {
+    animation: none;
+  }
+  .santa-hero-shell .stage,
+  .santa-hero-shell .cta {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .santa-hero-shell .info {
+    right: 5%;
+    top: 62%;
+    width: 44%;
+  }
+  .santa-hero-shell .gift {
+    display: none;
+  }
+  .santa-hero-shell .santa {
+    width: 78%;
+  }
+  .santa-hero-shell nav {
+    left: 20px;
+    right: 20px;
+  }
+}

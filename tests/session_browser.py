@@ -44,9 +44,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
         first.goto(site + "/login", timeout=150000)
         if register:
             first.get_by_text("Create an account").click()
+            first.get_by_label("Display name").fill("Session Tester")
         first.get_by_label("Email").fill(email)
-        first.get_by_label("Password").fill(password)
-        first.locator("form button").click()
+        first.get_by_label("Password", exact=True).fill(password)
+        if register:
+            first.get_by_label("Confirm password", exact=True).fill(password)
+        first.locator("form button.btn").click()
         expect(first.get_by_text("My exchanges")).to_be_visible()
         other.goto(site + "/dashboard")
         expect(other.get_by_text("My exchanges")).to_be_visible()
@@ -58,7 +61,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
             "!document.cookie && !localStorage.length && !sessionStorage.length"
         )
         assert context.cookies()[0]["httpOnly"]
-        first.get_by_text("Sign out").click()
+        expect(first.get_by_role("button", name="Sign out")).to_have_count(0)
+        first.get_by_role("button", name="Account menu").click()
+        first.get_by_role("menuitem", name="Sign out").click()
         for page in [first, other]:
             expect(page.get_by_text("Create an account")).to_be_visible()
         other.reload()

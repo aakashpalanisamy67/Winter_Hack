@@ -6,7 +6,9 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
+import QRCode from "qrcode";
 import { api, ApiError, createEvent } from "./service";
+import { GiftRevealBox } from "./Present";
 type Values = Record<string, string>;
 type Wish = { items: Values[]; details: Values };
 type EventData = {
@@ -649,16 +651,41 @@ export function Create() {
   return (
     <>
       <h2>Create an event</h2>
-      <section className="panel">
-        <p>
-          As organizer, you’ll also take part in the draw. Your display name
-          defaults to the part of your email before @. You can change it in My
-          profile.
-        </p>
-        <EventForm
-          submit={async (v) => go("/event/" + (await createEvent(v)))}
-        />
-      </section>
+      <div className="create-layout">
+        <section className="panel">
+          <p>
+            As organizer, you’ll also take part in the draw. Your display name
+            can be updated anytime in <Link to="/profile">My profile</Link>.
+          </p>
+          <EventForm
+            submit={async (v) => go("/event/" + (await createEvent(v)))}
+          />
+        </section>
+        <aside className="panel" aria-label="Event creation guide">
+          <h3>How your exchange works</h3>
+          <div className="preview-card">
+            <strong>1. Private invite link & QR</strong>
+            <small>
+              After creating, you’ll get a private 16-character code, scannable
+              QR, and WhatsApp share button.
+            </small>
+          </div>
+          <div className="preview-card">
+            <strong>2. Fair draw with exclusions</strong>
+            <small>
+              Add one-way or mutual pairing rules once at least 3 participants
+              have joined.
+            </small>
+          </div>
+          <div className="preview-card">
+            <strong>3. Private match reveals</strong>
+            <small>
+              Even organizers only see their own Secret Santa recipient and
+              wishlist.
+            </small>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }
@@ -758,6 +785,13 @@ function Preview({ code }: { code: string }) {
     pending
   );
 }
+function nextStepLabel(e: EventData) {
+  if (e.status === "Complete") return "View exchange";
+  if (e.gift) return e.gift === "Assigned" ? "Reveal recipient" : "Update gift";
+  if (e.admin) return e.count >= 3 && e.status === "Open" ? "Draw names" : "Invite friends";
+  return "Add wishlist";
+}
+
 export function Dashboard() {
   type Page = {
     events: EventData[];
@@ -793,19 +827,103 @@ export function Dashboard() {
           </Link>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 gap-4 mb-6">
-        {events.map((e) => (
-          <Link key={e.id} className="panel" to={"/event/" + e.id}>
-            <small>
-              {e.admin ? "Organizer" : "Participant"} ·{" "}
-              {e.gift || "Awaiting draw"}
-            </small>
-            <h3>{e.title}</h3>
-            <Info e={e} />
-            {e.notice && <strong className="notice">{e.notice}</strong>}
-          </Link>
-        ))}
-      </div>
+      {events.length > 0 ? (
+        <div className="grid sm:grid-cols-2 gap-4 mb-6">
+          {events.map((e) => {
+            const cap = Math.max(1, Number(e.capacity) || 1);
+            const pct = Math.min(100, Math.round((e.count / cap) * 100));
+            return (
+              <article key={e.id} className="panel dash-card">
+                <div className="stack gap-2">
+                  <small className="role">
+                    {e.admin ? "Organizer" : "Participant"} ·{" "}
+                    {e.gift || "Awaiting draw"}
+                  </small>
+                  <h3>
+                    <Link to={"/event/" + e.id}>{e.title}</Link>
+                  </h3>
+                  <Info e={e} />
+                  <div className="progress-wrap">
+                    <div className="progress-meta">
+                      <span>Participants</span>
+                      <span>
+                        {e.count} / {e.capacity} joined
+                      </span>
+                    </div>
+                    <div
+                      className="progress-bar"
+                      role="progressbar"
+                      aria-valuenow={e.count}
+                      aria-valuemin={0}
+                      aria-valuemax={cap}
+                      aria-label={`${e.count} of ${e.capacity} joined`}
+                    >
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                  {e.notice && <strong className="notice">{e.notice}</strong>}
+                </div>
+                <Link className="btn" to={"/event/" + e.id}>
+                  {nextStepLabel(e)}
+                </Link>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <section className="empty-state" aria-label="No exchanges yet">
+          <svg
+            width="72"
+            height="72"
+            viewBox="0 0 72 72"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="36" cy="36" r="34" fill="var(--bg-page)" />
+            <rect
+              x="18"
+              y="30"
+              width="36"
+              height="24"
+              rx="4"
+              fill="var(--bg-surface)"
+              stroke="var(--brand-primary)"
+              strokeWidth="2.5"
+            />
+            <rect
+              x="15"
+              y="22"
+              width="42"
+              height="9"
+              rx="3"
+              fill="var(--brand-primary)"
+            />
+            <rect
+              x="33"
+              y="22"
+              width="6"
+              height="32"
+              fill="var(--border-soft)"
+            />
+          </svg>
+          <h3>No gift exchanges yet</h3>
+          <p>
+            Start your first Secret Santa group or join one with an invitation
+            code.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link className="btn" to="/create">
+              Create an Event
+            </Link>
+            <Link className="btn outline" to="/join">
+              Enter Invite Code
+            </Link>
+          </div>
+        </section>
+      )}
       {next && (
         <Form
           label="Load more exchanges"
@@ -814,9 +932,6 @@ export function Dashboard() {
             setMore({ ...page, events: [...events, ...page.events] });
           }}
         />
-      )}
-      {!events.length && (
-        <p className="mb-6">Your first exchange will appear here.</p>
       )}
       <details className="panel">
         <summary>My profile · {profile.name}</summary>
@@ -868,18 +983,108 @@ function Wishlist({
   const [names, setNames] = useState<Record<number, string>>(() =>
     Object.fromEntries(wish.items.map((it, i) => [i, it.name || ""])),
   );
+  const [descriptions, setDescriptions] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.description || ""])),
+  );
+  const [urls, setUrls] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.url || ""])),
+  );
   const [prices, setPrices] = useState<Record<number, string>>(() =>
     Object.fromEntries(wish.items.map((it, i) => [i, it.price || ""])),
   );
+  const [categories, setCategories] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.category || ""])),
+  );
+  const [detailValues, setDetailValues] = useState<Values>(() => ({
+    ...wish.details,
+  }));
   const [addWarning, setAddWarning] = useState("");
+  const [preview, setPreview] = useState(false);
   const sym = CURRENCY_SYMBOLS[currency] || currency;
   const minBudget = Number(minimum);
   const maxBudget = Number(maximum);
   const hasBlankRow = keys.some((i) => !(names[i] ?? "").trim());
+  const previewItems = keys
+    .map((i) => ({
+      name: (names[i] ?? "").trim(),
+      description: (descriptions[i] ?? "").trim(),
+      url: (urls[i] ?? "").trim(),
+      price: (prices[i] ?? "").trim(),
+      category: (categories[i] ?? "").trim(),
+    }))
+    .filter((it) => it.name);
+  const hasAnyDetails = Object.keys(fields).some((k) =>
+    (detailValues[k] || "").trim(),
+  );
 
   return (
     <details className="panel">
       <summary>My wishlist</summary>
+      <div className="row mb-4">
+        <p>Only you and your assigned giver can see these ideas.</p>
+        <button
+          type="button"
+          className="btn outline"
+          aria-pressed={preview}
+          onClick={() => setPreview((p) => !p)}
+        >
+          {preview ? "Hide Santa preview" : "Preview what my Santa sees"}
+        </button>
+      </div>
+      {preview && (
+        <div className="preview-card mb-4" aria-label="Santa wishlist preview">
+          <strong>What your Secret Santa sees</strong>
+          {previewItems.length === 0 && !hasAnyDetails ? (
+            <p className="notice">
+              Your wishlist is empty right now — add a few ideas or preferences
+              so your Secret Santa has clues to shop with!
+            </p>
+          ) : (
+            <>
+              {previewItems.map((it, idx) => {
+                const pNum = Number(it.price);
+                const hasPrice = it.price !== "" && !Number.isNaN(pNum);
+                const inBudget =
+                  hasPrice && pNum >= minBudget && pNum <= maxBudget;
+                return (
+                  <article key={idx}>
+                    <div className="row">
+                      <strong>{it.name}</strong>
+                      {hasPrice && (
+                        <span
+                          className={
+                            inBudget ? "pill pill-success" : "pill pill-warning"
+                          }
+                        >
+                          {sym}
+                          {it.price} ·{" "}
+                          {inBudget ? "Fits budget" : "Outside budget"}
+                        </span>
+                      )}
+                    </div>
+                    {(it.description || it.category) && (
+                      <p>
+                        {[it.description, it.category]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
+                    {it.url && <ProductLink value={it.url} />}
+                  </article>
+                );
+              })}
+              {Object.entries(fields).map(
+                ([k, l]) =>
+                  (detailValues[k] || "").trim() && (
+                    <p key={k}>
+                      {l} · {detailValues[k]}
+                    </p>
+                  ),
+              )}
+            </>
+          )}
+        </div>
+      )}
       <Form
         label="Save wishlist"
         success="Wishlist saved"
@@ -901,7 +1106,6 @@ function Wishlist({
           });
         }}
       >
-        <p>Only you and your assigned giver can see these ideas.</p>
         {keys.map((i) => {
           const rawPrice = prices[i] ?? "";
           const numPrice = Number(rawPrice);
@@ -935,17 +1139,20 @@ function Wishlist({
                           : undefined
                     }
                     value={wish.items[i]?.[k]}
-                    onInput={
-                      j === 0
-                        ? (val) => {
-                            setNames((prev) => ({ ...prev, [i]: val }));
-                            if (val.trim()) setAddWarning("");
-                          }
-                        : j === 3
-                          ? (val) =>
-                              setPrices((prev) => ({ ...prev, [i]: val }))
-                          : undefined
-                    }
+                    onInput={(val) => {
+                      if (j === 0) {
+                        setNames((prev) => ({ ...prev, [i]: val }));
+                        if (val.trim()) setAddWarning("");
+                      } else if (j === 1) {
+                        setDescriptions((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 2) {
+                        setUrls((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 3) {
+                        setPrices((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 4) {
+                        setCategories((prev) => ({ ...prev, [i]: val }));
+                      }
+                    }}
                   />
                 );
               })}
@@ -998,7 +1205,16 @@ function Wishlist({
           </button>
         )}
         {Object.entries(fields).map(([k, l]) => (
-          <Field key={k} optional name={k} label={l} value={wish.details[k]} />
+          <Field
+            key={k}
+            optional
+            name={k}
+            label={l}
+            value={wish.details[k]}
+            onInput={(val) =>
+              setDetailValues((prev) => ({ ...prev, [k]: val }))
+            }
+          />
         ))}
       </Form>
     </details>
@@ -1063,12 +1279,114 @@ function Recipient({ wish }: { wish: Wish }) {
     </>
   );
 }
+function StageStepper({ e }: { e: EventData }) {
+  const drawn = !!e.gift;
+  const stage =
+    e.status === "Complete"
+      ? 3
+      : drawn
+        ? 2
+        : e.count >= 3
+          ? 1
+          : 0;
+  const stages = ["Inviting", "Ready to Draw", "Gifting", "Complete"];
+  return (
+    <div className="stack gap-2">
+      <ol className="stepper" aria-label="Event progress">
+        {stages.map((label, idx) => {
+          const state =
+            idx < stage ? "done" : idx === stage ? "current" : "upcoming";
+          return (
+            <li
+              key={label}
+              className={`step-item ${state}`}
+              aria-current={state === "current" ? "step" : undefined}
+            >
+              <span className="step-dot" aria-hidden="true">
+                {state === "done" ? "✓" : idx + 1}
+              </span>
+              <span>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {!drawn && e.count < 3 && (
+        <span className="pill pill-warning" role="status">
+          Need at least 3 participants before names can be drawn
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ShareKit({ title, link }: { title: string; link: string }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    let active = true;
+    QRCode.toString(link, {
+      type: "svg",
+      margin: 1,
+      color: { dark: "#2b2b2b", light: "#ffffff" },
+    })
+      .then((out) => {
+        if (active) setSvg(out);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [link]);
+  const whatsappUrl =
+    "https://wa.me/?text=" +
+    encodeURIComponent(`Join "${title}" on Secret Santa, Sorted! ${link}`);
+  return (
+    <div className="share-kit">
+      <div className="share-controls">
+        <input aria-label="Invitation link" readOnly value={link} />
+        <div className="flex flex-wrap gap-3">
+          <Form
+            key={link}
+            label="Copy link"
+            success="Link copied"
+            submit={async () => {
+              try {
+                await navigator.clipboard.writeText(link);
+              } catch {
+                throw Error("Select and copy the invitation link above.");
+              }
+            }}
+          />
+          <a
+            className="btn outline"
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Share on WhatsApp
+          </a>
+        </div>
+      </div>
+      {svg && (
+        <div className="qr-box">
+          <div
+            aria-label="Event invitation QR code"
+            role="img"
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+          <small>Scan to join</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Exchange() {
   const { id } = useParams(),
     path = "/events/" + id,
     go = useNavigate(),
     { data: e, pending, reload } = useLoad<EventData>(path);
   const [match, setMatch] = useState<EventData["match"]>();
+  const [blurred, setBlurred] = useState(false);
   useEffect(() => {
     function hide() {
       setMatch(undefined);
@@ -1109,6 +1427,7 @@ export function Exchange() {
     <>
       <Link to="/dashboard">← My exchanges</Link>
       <h2>{e.title}</h2>
+      <StageStepper e={e} />
       <section className="panel">
         <strong className="role">
           {e.admin ? "Organizer" : "Participant"} · Confirmed
@@ -1124,13 +1443,26 @@ export function Exchange() {
             <p>Reveal your recipient when you’re somewhere private.</p>
           )}
           {match && match.assignmentVersion === e.assignmentVersion ? (
-            <>
-              <h3>You’re giving to {match.name}</h3>
-              <Recipient wish={match.wish} />
-              <button onClick={() => setMatch(undefined)}>
-                Hide recipient
-              </button>
-            </>
+            <div className="gift-reveal-stage">
+              <GiftRevealBox />
+              <div className={blurred ? "reveal-card-body reveal-blurred" : "reveal-card-body"}>
+                <h3>You’re giving to {match.name}</h3>
+                <Recipient wish={match.wish} />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn outline"
+                  aria-pressed={blurred}
+                  onClick={() => setBlurred((b) => !b)}
+                >
+                  {blurred ? "Show recipient details" : "Privacy blur"}
+                </button>
+                <button onClick={() => setMatch(undefined)}>
+                  Hide recipient
+                </button>
+              </div>
+            </div>
           ) : (
             <Form label="Reveal my recipient" submit={() => act("/reveal")} />
           )}
@@ -1177,19 +1509,7 @@ export function Exchange() {
                 event and request to join while registration is open.
               </small>
               <strong className="code">{e.code}</strong>
-              <input aria-label="Invitation link" readOnly value={link} />
-              <Form
-                key={e.code}
-                label="Copy link"
-                success="Invitation link copied"
-                submit={async () => {
-                  try {
-                    await navigator.clipboard.writeText(link);
-                  } catch {
-                    throw Error("Select and copy the invitation link above.");
-                  }
-                }}
-              />
+              <ShareKit title={e.title} link={link} />
               <Form
                 label="Close registration"
                 confirm="No more participants will be able to join."
