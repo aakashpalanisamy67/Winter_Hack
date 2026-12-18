@@ -24,7 +24,7 @@ it("navigation protects creation and supports registration", async () => {
   expect(screen.getByText("Register", { selector: "button" })).toBeTruthy();
 });
 
-it("supports santa-hero red/cream toggle, 2D fallback asset, and real route links", () => {
+it("supports santa-hero red/cream toggle, 3D model-viewer without 2D fallback, and real route links", () => {
   vi.stubGlobal("scrollTo", vi.fn());
   render(
     <MemoryRouter>
@@ -37,8 +37,10 @@ it("supports santa-hero red/cream toggle, 2D fallback asset, and real route link
   expect(shell?.getAttribute("data-theme")).toBe("cream");
   expect(screen.getByRole("button", { name: "Switch to red" })).toBeTruthy();
 
-  const fallback = screen.getByAltText("Santa") as HTMLImageElement;
-  expect(fallback.getAttribute("src")).toBe("/santa.svg");
+  expect(document.querySelector('img[src="/santa.svg"]')).toBeNull();
+  const viewer = document.querySelector("model-viewer");
+  expect(viewer?.getAttribute("src")).toBe("/santa.glb");
+  expect(viewer?.getAttribute("alt")).toBe("3D Santa");
   expect(
     screen.getByRole("link", { name: "Invite friends" }).getAttribute("href"),
   ).toBe("/join");
@@ -116,12 +118,17 @@ it("validates required fields, capacity slider, and INR defaults", () => {
   expect((screen.getByLabelText("Currency") as HTMLSelectElement).value).toBe(
     "INR",
   );
-  expect((screen.getByLabelText("Maximum budget") as HTMLInputElement).value).toBe(
-    "5000",
-  );
+  expect(
+    (screen.getByLabelText("Maximum budget") as HTMLInputElement).value,
+  ).toBe("15000");
+  const maxInput = screen.getByLabelText("Maximum budget") as HTMLInputElement;
+  fireEvent.change(maxInput, { target: { value: "15000" } });
+  expect(maxInput.checkValidity()).toBe(true);
+  fireEvent.change(maxInput, { target: { value: "15001" } });
+  expect(maxInput.checkValidity()).toBe(false);
 });
 
-it("supports display name, confirm password, password toggles, and invite banner on auth", async () => {
+it("supports display name, confirm password, animated SVG eye toggle, and invite banner on auth", async () => {
   vi.stubGlobal("scrollTo", vi.fn());
   render(
     <MemoryRouter initialEntries={["/join#code=abcdefghijklmnop"]}>
@@ -137,8 +144,16 @@ it("supports display name, confirm password, password toggles, and invite banner
   const confirm = screen.getByLabelText("Confirm password") as HTMLInputElement;
   expect(pw.hasAttribute("minLength")).toBe(false);
   expect(pw.hasAttribute("maxLength")).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  const toggleBtn = screen.getAllByRole("button", { name: "Show password" })[0];
+  expect(toggleBtn.getAttribute("aria-pressed")).toBe("false");
+  expect(toggleBtn.querySelector("svg.eye-icon")).toBeTruthy();
+  fireEvent.click(toggleBtn);
   expect(pw.type).toBe("text");
+  expect(
+    screen
+      .getByRole("button", { name: "Hide password" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
   fireEvent.change(pw, { target: { value: "abc" } });
   fireEvent.change(confirm, { target: { value: "xyz" } });
   expect(screen.getByText("Passwords do not match")).toBeTruthy();
@@ -317,6 +332,7 @@ it("renders dashboard progress, contextual actions, and festive empty state", as
   );
   expect(await screen.findByText("4 / 10 joined")).toBeTruthy();
   expect(screen.getByText("Draw names")).toBeTruthy();
+  expect(screen.queryByText(/My profile/i)).toBeNull();
   unmount();
 
   empty = true;
@@ -417,4 +433,46 @@ it("renders stage stepper, local QR, WhatsApp share link, Santa preview, and rev
   expect(screen.getByRole("button", { name: "Show recipient details" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Hide recipient" }));
   expect(screen.queryByText("You’re giving to Sam")).toBeNull();
+});
+
+it("supports profile photo upload, validation, and removal on /profile", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  const profilePayload = {
+    events: [],
+    profile: { name: "Alex", email: "alex@e.org", preferences: "", revision: 1 },
+    next: null,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/session"))
+        return Response.json({ remaining: 1800000, generation: "d" });
+      return Response.json(profilePayload);
+    }),
+  );
+
+  render(
+    <MemoryRouter initialEntries={["/profile"]}>
+      <App />
+    </MemoryRouter>,
+  );
+
+  const fileInput = (await screen.findByLabelText(
+    "Upload photo file",
+  )) as HTMLInputElement;
+  const badFile = new File(["<svg/>"], "bad.svg", { type: "image/svg+xml" });
+  fireEvent.change(fileInput, { target: { files: [badFile] } });
+  expect(
+    await screen.findByText("Please choose a PNG, JPG, or WebP image."),
+  ).toBeTruthy();
+
+  const goodFile = new File(["pngbytes"], "avatar.png", { type: "image/png" });
+  fireEvent.change(fileInput, { target: { files: [goodFile] } });
+  const imgs = await screen.findAllByAltText("Profile picture");
+  expect(imgs.length).toBeGreaterThanOrEqual(2);
+
+  fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+  expect(screen.queryByAltText("Profile picture")).toBeNull();
+  const avatarBtn = screen.getByRole("button", { name: "Account menu" });
+  expect(avatarBtn.querySelector("svg.avatar-svg")).toBeTruthy();
 });

@@ -231,7 +231,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 };
 
 const BUDGET_PRESETS: Record<string, { max: number; step: number }> = {
-  INR: { max: 5000, step: 50 },
+  INR: { max: 15000, step: 250 },
   USD: { max: 200, step: 5 },
   EUR: { max: 200, step: 5 },
   GBP: { max: 200, step: 5 },
@@ -334,31 +334,33 @@ function CalendarField({
   const currentYear = Number(utcTodayIso().slice(0, 4));
   const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
 
+  const inputId = "cal-" + name;
   return (
-    <div className="stack gap-1">
-      <label>
+    <div className="field-group">
+      <label htmlFor={inputId}>
         {label}
         <span className="required" aria-hidden="true" />
-        <div className="cal-input-row">
-          <input
-            name={name}
-            type="text"
-            placeholder="YYYY-MM-DD"
-            pattern="\d{4}-\d{2}-\d{2}"
-            required
-            value={value}
-            onChange={(e) => onChange(e.currentTarget.value)}
-          />
-          <button
-            type="button"
-            className="cal-trigger"
-            aria-label={`Open calendar for ${label}`}
-            onClick={openPicker}
-          >
-            Calendar
-          </button>
-        </div>
       </label>
+      <div className="cal-input-row">
+        <input
+          id={inputId}
+          name={name}
+          type="text"
+          placeholder="YYYY-MM-DD"
+          pattern="\d{4}-\d{2}-\d{2}"
+          required
+          value={value}
+          onChange={(e) => onChange(e.currentTarget.value)}
+        />
+        <button
+          type="button"
+          className="cal-trigger"
+          aria-label={`Open calendar for ${label}`}
+          onClick={openPicker}
+        >
+          Calendar
+        </button>
+      </div>
       <dialog
         ref={dialogRef}
         className="cal-dialog"
@@ -480,6 +482,8 @@ function EventForm({
         if (dateError) throw Error(dateError);
         if (Number(v.minimum) > Number(v.maximum))
           throw Error("Minimum budget cannot exceed maximum budget");
+        if (Number(v.maximum) > 15000 || Number(v.minimum) > 15000)
+          throw Error("Maximum budget cannot exceed 15000");
         return submit(v);
       }}
     >
@@ -532,7 +536,7 @@ function EventForm({
             value={capacity}
             className="single-slider"
             style={{
-              background: `linear-gradient(to right, var(--brand-primary) ${capPct}%, var(--bg-page) ${capPct}%)`,
+              background: `linear-gradient(to right, var(--slider-fill) ${capPct}%, var(--slider-track) ${capPct}%)`,
             }}
             onChange={(e) => setCapacity(Number(e.currentTarget.value))}
           />
@@ -550,11 +554,11 @@ function EventForm({
           </div>
           <span className="dual-thumb-badge" style={{ left: `${minPct}%` }}>
             {sym}
-            {minNum}
+            {minNum.toLocaleString()}
           </span>
           <span className="dual-thumb-badge" style={{ left: `${maxPct}%` }}>
             {sym}
-            {maxNum}
+            {maxNum.toLocaleString()}
           </span>
           <input
             type="range"
@@ -591,7 +595,7 @@ function EventForm({
               name="minimum"
               type="number"
               min={0}
-              max={100000}
+              max={15000}
               step="0.01"
               required
               placeholder={`e.g. ${currency === "INR" ? "500" : "10"}`}
@@ -606,10 +610,10 @@ function EventForm({
               name="maximum"
               type="number"
               min={0}
-              max={100000}
+              max={15000}
               step="0.01"
               required
-              placeholder={`e.g. ${currency === "INR" ? "2000" : "50"}`}
+              placeholder={`e.g. ${currency === "INR" ? "15000" : "50"}`}
               value={maximum}
               onChange={(e) => setMaximum(e.currentTarget.value)}
             />
@@ -655,7 +659,11 @@ export function Create() {
         <section className="panel">
           <p>
             As organizer, you’ll also take part in the draw. Your display name
-            can be updated anytime in <Link to="/profile">My profile</Link>.
+            can be updated anytime in{" "}
+            <Link className="whitespace-nowrap" to="/profile">
+              My profile
+            </Link>
+            .
           </p>
           <EventForm
             submit={async (v) => go("/event/" + (await createEvent(v)))}
@@ -806,7 +814,6 @@ export function Dashboard() {
   const { data, pending } = useLoad<Page>("/me");
   const [more, setMore] = useState<Page>();
   if (!data) return pending;
-  const { profile } = data;
   const { events, next } = more ?? data;
   return (
     <>
@@ -933,30 +940,6 @@ export function Dashboard() {
           }}
         />
       )}
-      <details className="panel">
-        <summary>My profile · {profile.name}</summary>
-        <p>{profile.email}</p>
-        <Form
-          label="Update profile"
-          submit={async (v) => {
-            await api("/me", "PATCH", { ...v, revision: profile.revision });
-            location.reload();
-          }}
-        >
-          <Field
-            name="name"
-            label="Display name"
-            value={profile.name}
-            max={40}
-          />
-          <Field
-            optional
-            name="preferences"
-            label="Personal gift preferences (private)"
-            value={profile.preferences}
-          />
-        </Form>
-      </details>
     </>
   );
 }

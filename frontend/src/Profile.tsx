@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, local } from "./service";
 import { Field, Form, useLoad } from "./events";
 import {
   AVATAR_OPTIONS,
+  ProfileAvatar,
   SilhouetteAvatar,
   type AvatarId,
 } from "./Avatars";
@@ -19,25 +20,88 @@ type MePage = {
   next: string | null;
 };
 
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+async function processAvatarFile(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(Error("Could not read image"));
+    reader.onerror = () => reject(Error("Could not read image"));
+    reader.readAsDataURL(file);
+  });
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(Error("Invalid image"));
+      el.src = dataUrl;
+    });
+    const size = 256;
+    canvas.width = size;
+    canvas.height = size;
+    const side = Math.min(img.width, img.height);
+    const sx = (img.width - side) / 2;
+    const sy = (img.height - side) / 2;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch {
+    return dataUrl;
+  }
+}
+
 export function Profile({
   onSignOut,
   onProfileUpdate,
   avatarId = "santa",
+  avatarImage = null,
   onAvatarChange,
+  onAvatarImageChange,
 }: {
   onSignOut: () => Promise<void>;
   onProfileUpdate?: (profile: { name: string; email: string }) => void;
   avatarId?: AvatarId;
+  avatarImage?: string | null;
   onAvatarChange?: (id: AvatarId) => void;
+  onAvatarImageChange?: (dataUrl: string | null) => void;
 }) {
   const { data, pending, reload } = useLoad<MePage>("/me");
   const [busyOut, setBusyOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [photoError, setPhotoError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   if (!data) return pending;
 
   const { profile, events } = data;
   const hostedCount = events.filter((e) => e.admin).length;
   const joinedCount = events.length;
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = "";
+    if (!file) return;
+    setPhotoError("");
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setPhotoError("Please choose a PNG, JPG, or WebP image.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setPhotoError("Image must be 5 MB or smaller.");
+      return;
+    }
+    try {
+      const processed = await processAvatarFile(file);
+      onAvatarImageChange?.(processed);
+    } catch {
+      setPhotoError("Could not process that image. Please try another file.");
+    }
+  }
 
   return (
     <div className="stack">
@@ -55,14 +119,51 @@ export function Profile({
         <section className="panel">
           <div className="flex items-center gap-4">
             <span className="profile-hero-badge">
-              <SilhouetteAvatar id={avatarId} size={42} />
+              <ProfileAvatar id={avatarId} image={avatarImage} size={72} />
             </span>
             <div>
               <h3>Profile details</h3>
               <p>{profile.email}</p>
             </div>
           </div>
-          <div className="stack gap-2">
+          <div className="field-group">
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                aria-label="Upload photo file"
+                onChange={(e) => void handleFileChange(e)}
+              />
+              <button
+                type="button"
+                className="btn outline"
+                onClick={() => fileRef.current?.click()}
+              >
+                Upload photo
+              </button>
+              {avatarImage && (
+                <button
+                  type="button"
+                  className="btn outline"
+                  onClick={() => {
+                    setPhotoError("");
+                    onAvatarImageChange?.(null);
+                  }}
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
+            <small>PNG, JPG, or WebP · Max 5 MB · Shown for this session.</small>
+            {photoError && (
+              <span role="alert" className="error">
+                {photoError}
+              </span>
+            )}
+          </div>
+          <div className="field-group">
             <strong>Choose Avatar</strong>
             <div
               className="avatar-picker"
@@ -75,8 +176,12 @@ export function Profile({
                   type="button"
                   className="avatar-option"
                   aria-label={opt.label}
-                  aria-pressed={avatarId === opt.id}
-                  onClick={() => onAvatarChange?.(opt.id)}
+                  aria-pressed={!avatarImage && avatarId === opt.id}
+                  onClick={() => {
+                    setPhotoError("");
+                    onAvatarImageChange?.(null);
+                    onAvatarChange?.(opt.id);
+                  }}
                 >
                   <SilhouetteAvatar id={opt.id} size={26} />
                 </button>
