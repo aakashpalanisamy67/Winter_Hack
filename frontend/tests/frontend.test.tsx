@@ -17,11 +17,88 @@ it("navigation protects creation and supports registration", async () => {
       <App />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText("Create an Event"));
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Join" })).toBeTruthy();
+  fireEvent.click(screen.getByText("Create Secret Santa"));
   fireEvent.click(await screen.findByText("Create an account"));
   expect(screen.getByText("Register", { selector: "button" })).toBeTruthy();
 });
-it("validates required fields and capacity", () => {
+
+it("supports santa-hero red/cream toggle, 2D fallback asset, and real route links", () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  );
+  const shell = document.querySelector(".santa-hero-shell");
+  expect(shell?.getAttribute("data-theme")).toBe("red");
+  fireEvent.click(screen.getByRole("button", { name: "Switch to cream" }));
+  expect(shell?.getAttribute("data-theme")).toBe("cream");
+  expect(screen.getByRole("button", { name: "Switch to red" })).toBeTruthy();
+
+  const fallback = screen.getByAltText("Santa") as HTMLImageElement;
+  expect(fallback.getAttribute("src")).toBe("/santa.svg");
+  expect(
+    screen.getByRole("link", { name: "Invite friends" }).getAttribute("href"),
+  ).toBe("/join");
+  expect(
+    screen.getByRole("link", { name: /Gift/i }).getAttribute("href"),
+  ).toBe("/create");
+});
+
+it("renders top-right profile menu with silhouette avatar, swaps avatar on /profile, and signs out from menu", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  const profilePayload = {
+    events: [{ id: "e1", admin: true, status: "Open" }],
+    profile: { name: "Alex", email: "alex@e.org", preferences: "", revision: 1 },
+    next: null,
+  };
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/session"))
+      return Response.json({ remaining: 1800000, generation: "d" });
+    if (url.endsWith("/me") && (!init?.method || init.method === "GET"))
+      return Response.json(profilePayload);
+    if (url.endsWith("/me") && init?.method === "PATCH")
+      return Response.json({ ...profilePayload.profile, name: "Alex Updated" });
+    if (url.endsWith("/logout")) return Response.json({});
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  render(
+    <MemoryRouter initialEntries={["/dashboard"]}>
+      <App />
+    </MemoryRouter>,
+  );
+
+  const avatar = await screen.findByRole("button", { name: "Account menu" });
+  expect(avatar.closest("header")?.lastElementChild?.contains(avatar)).toBe(true);
+  expect(avatar.querySelector("svg.avatar-svg")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
+
+  fireEvent.click(avatar);
+  expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Profile" }));
+
+  const nameInput = (await screen.findByLabelText(
+    "Display name",
+  )) as HTMLInputElement;
+  fireEvent.click(screen.getByRole("button", { name: "Pine tree silhouette" }));
+  expect(
+    avatar.querySelector('svg[aria-label="Pine tree silhouette"]'),
+  ).toBeTruthy();
+
+  fireEvent.change(nameInput, { target: { value: "Alex Updated" } });
+  fireEvent.click(screen.getByRole("button", { name: "Update profile" }));
+  expect(await screen.findByText("Profile updated")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeTruthy();
+});
+it("validates required fields, capacity slider, and INR defaults", () => {
   render(
     <MemoryRouter>
       <Create />
@@ -31,8 +108,40 @@ it("validates required fields and capacity", () => {
     (screen.getByLabelText("Event name") as HTMLInputElement).checkValidity(),
   ).toBe(false);
   const input = screen.getByLabelText("Participant limit") as HTMLInputElement;
-  fireEvent.change(input, { target: { value: "51" } });
-  expect(input.checkValidity()).toBe(false);
+  expect(input.type).toBe("range");
+  expect(input.min).toBe("2");
+  expect(input.max).toBe("50");
+  fireEvent.change(input, { target: { value: "20" } });
+  expect(screen.getByText("20 participants")).toBeTruthy();
+  expect((screen.getByLabelText("Currency") as HTMLSelectElement).value).toBe(
+    "INR",
+  );
+  expect((screen.getByLabelText("Maximum budget") as HTMLInputElement).value).toBe(
+    "5000",
+  );
+});
+
+it("supports display name, confirm password, password toggles, and invite banner on auth", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  render(
+    <MemoryRouter initialEntries={["/join#code=abcdefghijklmnop"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByText(/You have an invitation waiting/i),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Create an account" }));
+  expect(screen.getByLabelText("Display name")).toBeTruthy();
+  const pw = screen.getByLabelText("Password") as HTMLInputElement;
+  const confirm = screen.getByLabelText("Confirm password") as HTMLInputElement;
+  expect(pw.hasAttribute("minLength")).toBe(false);
+  expect(pw.hasAttribute("maxLength")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(pw.type).toBe("text");
+  fireEvent.change(pw, { target: { value: "abc" } });
+  fireEvent.change(confirm, { target: { value: "xyz" } });
+  expect(screen.getByText("Passwords do not match")).toBeTruthy();
 });
 it("passes session and reports conflicts", async () => {
   sessionStorage.setItem("session", "example");
@@ -75,21 +184,34 @@ it("does not render a stale reveal after a concurrent repair", async () => {
     assignmentVersion: 1,
     revision: 2,
   };
-  const results = [
-    { remaining: 1800000, generation: "demo" },
-    event,
-    {
-      match: {
-        name: "Former recipient",
-        wish: event.wish,
-        assignmentVersion: 1,
-      },
-    },
-    { ...event, assignmentVersion: 2, revision: 4, notice: "Reveal again" },
-  ];
+  let revealed = false;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json(results.shift())),
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/session"))
+        return Response.json({ remaining: 1800000, generation: "demo" });
+      if (url.endsWith("/me"))
+        return Response.json({
+          events: [],
+          profile: { name: "Alex", email: "a@e.org", preferences: "", revision: 1 },
+          next: null,
+        });
+      if (url.endsWith("/reveal")) {
+        revealed = true;
+        return Response.json({
+          match: {
+            name: "Former recipient",
+            wish: event.wish,
+            assignmentVersion: 1,
+          },
+        });
+      }
+      return Response.json(
+        revealed
+          ? { ...event, assignmentVersion: 2, revision: 4, notice: "Reveal again" }
+          : event,
+      );
+    }),
   );
   render(
     <MemoryRouter initialEntries={["/event/demo"]}>
@@ -154,4 +276,145 @@ it("clears local session even when remote sign-out is interrupted", async () => 
   );
   await expect(logout()).rejects.toThrow("revocation could not be confirmed");
   expect(sessionStorage.length).toBe(0);
+});
+
+it("renders dashboard progress, contextual actions, and festive empty state", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  let empty = false;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith("/session"))
+      return Response.json({ remaining: 1800000, generation: "d" });
+    return Response.json({
+      events: empty
+        ? []
+        : [
+            {
+              id: "ev1",
+              title: "Office Santa",
+              description: "",
+              minimum: "0",
+              maximum: "5000",
+              currency: "INR",
+              capacity: "10",
+              deadline: "2099-12-01",
+              date: "2099-12-24",
+              count: 4,
+              status: "Open",
+              admin: true,
+              gift: "",
+              notice: "",
+            },
+          ],
+      profile: { name: "Alex", email: "a@e.org", preferences: "", revision: 1 },
+      next: null,
+    });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { unmount } = render(
+    <MemoryRouter initialEntries={["/dashboard"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("4 / 10 joined")).toBeTruthy();
+  expect(screen.getByText("Draw names")).toBeTruthy();
+  unmount();
+
+  empty = true;
+  render(
+    <MemoryRouter initialEntries={["/dashboard"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText("No gift exchanges yet")).toBeTruthy();
+  expect(screen.getByText("Enter Invite Code")).toBeTruthy();
+});
+
+it("renders stage stepper, local QR, WhatsApp share link, Santa preview, and reveal privacy blur", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  const openEvent = {
+    id: "ev1",
+    owner: "u1",
+    title: "Winter Exchange",
+    description: "",
+    minimum: "500",
+    maximum: "2000",
+    currency: "INR",
+    capacity: "10",
+    deadline: "2099-12-01",
+    date: "2099-12-24",
+    code: "abcdefghijklmnop",
+    count: 2,
+    status: "Open",
+    notice: "",
+    gift: "",
+    revision: 1,
+    admin: true,
+    people: [{ id: "u1", name: "Alex" }],
+    rules: [],
+    summary: {},
+    wish: { items: [], details: {} },
+    assignmentVersion: 0,
+  };
+  const drawnEvent = {
+    ...openEvent,
+    count: 3,
+    status: "Drawn",
+    gift: "Assigned",
+    assignmentVersion: 1,
+  };
+  let useDrawn = false;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith("/session"))
+      return Response.json({ remaining: 1800000, generation: "d" });
+    if (url.endsWith("/me"))
+      return Response.json({
+        events: [],
+        profile: { name: "Alex", email: "a@e.org", preferences: "", revision: 1 },
+        next: null,
+      });
+    if (url.endsWith("/reveal"))
+      return Response.json({
+        match: {
+          name: "Sam",
+          wish: { items: [], details: {} },
+          assignmentVersion: 1,
+        },
+      });
+    return Response.json(useDrawn ? drawnEvent : openEvent);
+  });
+  vi.stubGlobal("fetch", fetcher);
+
+  const { unmount } = render(
+    <MemoryRouter initialEntries={["/event/ev1"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByText(
+      "Need at least 3 participants before names can be drawn",
+    ),
+  ).toBeTruthy();
+  expect(await screen.findByLabelText("Event invitation QR code")).toBeTruthy();
+  const wa = screen.getByRole("link", { name: "Share on WhatsApp" });
+  expect(wa.getAttribute("href")).toContain("https://wa.me/?text=");
+  expect(wa.getAttribute("href")).toContain("Winter%20Exchange");
+
+  fireEvent.click(screen.getByText("Preview what my Santa sees"));
+  expect(
+    screen.getByText(/Your wishlist is empty right now/i),
+  ).toBeTruthy();
+  unmount();
+
+  useDrawn = true;
+  render(
+    <MemoryRouter initialEntries={["/event/ev1"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByText("Reveal my recipient"));
+  expect(await screen.findByText("You’re giving to Sam")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Privacy blur" }));
+  expect(screen.getByRole("button", { name: "Show recipient details" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Hide recipient" }));
+  expect(screen.queryByText("You’re giving to Sam")).toBeNull();
 });

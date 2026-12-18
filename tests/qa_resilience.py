@@ -18,9 +18,12 @@ with sync_playwright() as driver:
     p.set_default_timeout(12000)
     p.goto(site + "/create", timeout=150000)
     p.get_by_text("Create an account").click()
+    p.get_by_label("Display name").fill("Resilience Tester")
     p.get_by_label("Email").fill(secrets.token_hex(8) + "@example.org")
-    p.get_by_label("Password").fill(secrets.token_urlsafe(18))
-    p.locator("form button").click()
+    pw = secrets.token_urlsafe(18)
+    p.get_by_label("Password", exact=True).fill(pw)
+    p.get_by_label("Confirm password", exact=True).fill(pw)
+    p.locator("form button.btn").click()
     p.get_by_label("Event name").fill("Winter team")
     p.get_by_label("Registration deadline").fill("2099-12-01")
     p.get_by_label("Gift exchange date").fill("2099-12-24")
@@ -38,8 +41,9 @@ with sync_playwright() as driver:
     expect(p.get_by_text("Invite friends")).to_be_visible()
     assert p.evaluate("!sessionStorage.length")
     p.get_by_text("My events").click()
-    expect(p.locator("a.panel")).to_have_count(1)
-    p.locator("summary").click()
+    expect(p.locator(".dash-card")).to_have_count(1)
+    p.get_by_role("button", name="Account menu").click()
+    p.get_by_role("menuitem", name="Profile").click()
     p.get_by_label("Display name").fill("Stale")
     # A second edit in the same account wins before the open form submits.
     assert p.evaluate("""async () => {
@@ -60,8 +64,9 @@ with sync_playwright() as driver:
       return count;
     }""") == 20
     p.reload()
-    expect(p.get_by_text("My profile · Winter")).to_be_visible()
-    expect(p.locator("a.panel")).to_have_count(20)
+    expect(p.get_by_label("Display name")).to_have_value("Winter")
+    p.get_by_text("My events").click()
+    expect(p.locator(".dash-card")).to_have_count(20)
     for w, h in [
         (1920, 1080),
         (1440, 900),
@@ -76,12 +81,14 @@ with sync_playwright() as driver:
         p.set_viewport_size({"width": w, "height": h})
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
     p.get_by_text("Load more exchanges").click()
-    expect(p.locator("a.panel")).to_have_count(21)
-    assert p.locator("a.panel").evaluate_all(
+    expect(p.locator(".dash-card")).to_have_count(21)
+    assert p.locator(".dash-card h3 a").evaluate_all(
         "els=>new Set(els.map(e=>e.href)).size===21"
     )
     assert not p.get_by_text("Load more exchanges").count()
-    p.get_by_text("Sign out").click()
+    expect(p.get_by_role("button", name="Sign out")).to_have_count(0)
+    p.get_by_role("button", name="Account menu").click()
+    p.get_by_role("menuitem", name="Sign out").click()
     expect(p.get_by_text("Create an account")).to_be_visible()
     p.go_back()
     expect(p.get_by_text("Create an account")).to_be_visible()

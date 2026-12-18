@@ -79,7 +79,7 @@ def wishlist(v):
     for item in v["items"]:
         keys(item, "name description url price category")
         for k in item:
-            field(item, k, 300 if k == "url" else 120, k != "name")
+            item[k] = field(item, k, 300 if k == "url" else 120, k != "name")
         if item["price"]:
             money(item["price"])
         if item["url"]:

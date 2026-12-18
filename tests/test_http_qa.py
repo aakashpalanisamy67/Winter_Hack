@@ -89,12 +89,16 @@ def test_http_contract(http):
     for bad in [
         {},
         {"email": "bad", "password": secrets.token_hex(12)},
-        {"email": "a@e.org", "password": "x"},
+        {"email": "a..b@e.org", "password": "secret"},
+        {"email": "a@e.org", "password": ""},
         {"email": [], "password": {}},
-        {"email": "a@e.org", "password": "x" * 129},
     ]:
         for route in ("login", "register"):
             send("POST", "/" + route, body=bad, status=400)
+    short_key = send("POST", "/register", body={"email": "short@e.org", "password": "x"})
+    send("POST", "/logout", short_key)
+    long_key = send("POST", "/register", body={"email": "long@e.org", "password": "x" * 129})
+    send("POST", "/logout", long_key)
     a, b, c, d = map(register, "abcd")
     store = SQLite(file)
     assert not store.get("session", d)

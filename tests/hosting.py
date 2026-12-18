@@ -88,7 +88,7 @@ with sync_playwright() as driver:
         ).get_attribute("content")
         assert (
             policy
-            == "connect-src 'self' https://example.execute-api.us-east-1.amazonaws.com https://cognito-idp.us-east-1.amazonaws.com"
+            == "connect-src 'self' blob: https://example.execute-api.us-east-1.amazonaws.com https://cognito-idp.us-east-1.amazonaws.com"
         )
         assert response.header_value("x-frame-options") == "DENY"
         assert "camera=()" in response.header_value("permissions-policy")
@@ -99,7 +99,9 @@ with sync_playwright() as driver:
 
     # Exercise cloud-only forms without contacting Cognito or simulating a successful reset.
     def open_form(label):
-        page.get_by_role("button", name=label, exact=True).click()
+        page.get_by_role("button", name=label, exact=True).or_(
+            page.get_by_role("tab", name=label, exact=True)
+        ).click()
 
     def validate(mode):
         expect(page.get_by_role("heading", name=mode, exact=True)).to_be_visible()
@@ -129,8 +131,10 @@ with sync_playwright() as driver:
     open_form("I have a reset code")
     assert page.get_by_label("Email", exact=True).input_value() == "test@example.org"
     validate("Set password")
-    page.get_by_label("Password").fill("short")
-    assert not page.get_by_label("Password").evaluate("e=>e.checkValidity()")
+    page.get_by_label("Password", exact=True).fill("")
+    assert not page.get_by_label("Password", exact=True).evaluate(
+        "e=>e.checkValidity()"
+    )
     open_form("Back to sign in")
     open_form("Create an account")
     open_form("I have a verification code")

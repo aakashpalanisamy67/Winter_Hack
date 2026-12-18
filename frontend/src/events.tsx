@@ -6,7 +6,9 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
+import QRCode from "qrcode";
 import { api, ApiError, createEvent } from "./service";
+import { GiftRevealBox } from "./Present";
 type Values = Record<string, string>;
 type Wish = { items: Values[]; details: Values };
 type EventData = {
@@ -163,6 +165,7 @@ export function Field({
   choices,
   autoComplete,
   minLength,
+  placeholder,
   onInput,
 }: {
   name: string;
@@ -175,15 +178,23 @@ export function Field({
   choices?: string[];
   autoComplete?: string;
   minLength?: number;
+  placeholder?: string;
   onInput?: (value: string) => void;
 }) {
-  const props = { name, defaultValue: value, required: !optional };
+  const props = { name, defaultValue: value, required: !optional, placeholder };
   return (
     <label>
       {label}
       {!optional && <span className="required" aria-hidden="true" />}
       {choices ? (
-        <select {...props}>
+        <select
+          name={name}
+          defaultValue={value}
+          required={!optional}
+          onChange={
+            onInput ? (event) => onInput(event.currentTarget.value) : undefined
+          }
+        >
           {choices.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -208,6 +219,221 @@ export function Field({
     </label>
   );
 }
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  INR: "₹",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  CAD: "CA$",
+  AUD: "A$",
+  NZD: "NZ$",
+};
+
+const BUDGET_PRESETS: Record<string, { max: number; step: number }> = {
+  INR: { max: 5000, step: 50 },
+  USD: { max: 200, step: 5 },
+  EUR: { max: 200, step: 5 },
+  GBP: { max: 200, step: 5 },
+  CAD: { max: 200, step: 5 },
+  AUD: { max: 200, step: 5 },
+  NZD: { max: 200, step: 5 },
+};
+
+function utcTodayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function CutoffBadge({ deadline }: { deadline: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return null;
+  const cutoff = new Date(deadline + "T23:59:59Z");
+  if (Number.isNaN(cutoff.getTime())) return null;
+  const diff = cutoff.getTime() - nowMs;
+  const localText = cutoff.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  let remaining = "Closed";
+  if (diff > 0) {
+    const mins = Math.floor(diff / 60000);
+    const days = Math.floor(mins / 1440);
+    const hours = Math.floor((mins % 1440) / 60);
+    const remMins = mins % 60;
+    remaining =
+      days > 0
+        ? `${days}d ${hours}h left`
+        : hours > 0
+          ? `${hours}h ${remMins}m left`
+          : `${remMins}m left`;
+  }
+  return (
+    <div className="cutoff-badge" role="status" aria-live="polite">
+      <span>Local cutoff: {localText}</span>
+      <span className={diff > 0 ? "pill pill-success" : "pill pill-error"}>
+        {remaining}
+      </span>
+    </div>
+  );
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function CalendarField({
+  name,
+  label,
+  value,
+  minDate,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  minDate: string;
+  onChange: (v: string) => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : minDate || utcTodayIso();
+  const [viewYear, setViewYear] = useState(() => Number(baseDate.slice(0, 4)));
+  const [viewMonth, setViewMonth] = useState(
+    () => Number(baseDate.slice(5, 7)) - 1,
+  );
+  const [draft, setDraft] = useState(value);
+
+  function openPicker() {
+    const seed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : minDate;
+    setViewYear(Number(seed.slice(0, 4)));
+    setViewMonth(Number(seed.slice(5, 7)) - 1);
+    setDraft(value || seed);
+    dialogRef.current?.showModal();
+  }
+
+  const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();
+  const daysInMonth = new Date(
+    Date.UTC(viewYear, viewMonth + 1, 0),
+  ).getUTCDate();
+  const currentYear = Number(utcTodayIso().slice(0, 4));
+  const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
+
+  return (
+    <div className="stack gap-1">
+      <label>
+        {label}
+        <span className="required" aria-hidden="true" />
+        <div className="cal-input-row">
+          <input
+            name={name}
+            type="text"
+            placeholder="YYYY-MM-DD"
+            pattern="\d{4}-\d{2}-\d{2}"
+            required
+            value={value}
+            onChange={(e) => onChange(e.currentTarget.value)}
+          />
+          <button
+            type="button"
+            className="cal-trigger"
+            aria-label={`Open calendar for ${label}`}
+            onClick={openPicker}
+          >
+            Calendar
+          </button>
+        </div>
+      </label>
+      <dialog
+        ref={dialogRef}
+        className="cal-dialog"
+        aria-label={`${label} calendar`}
+      >
+        <div className="cal-header">
+          <select
+            aria-label="Month"
+            value={viewMonth}
+            onChange={(e) => setViewMonth(Number(e.currentTarget.value))}
+          >
+            {MONTHS.map((m, idx) => (
+              <option key={m} value={idx}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Year"
+            value={viewYear}
+            onChange={(e) => setViewYear(Number(e.currentTarget.value))}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="cal-grid">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
+            <div key={d} className="cal-weekday">
+              {d}
+            </div>
+          ))}
+          {Array.from({ length: firstDay }, (_, i) => (
+            <div key={"empty" + i} />
+          ))}
+          {Array.from({ length: daysInMonth }, (_, i) => {
+            const day = i + 1;
+            const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            const disabled = iso < minDate;
+            return (
+              <button
+                key={iso}
+                type="button"
+                disabled={disabled}
+                className={"cal-day" + (draft === iso ? " selected" : "")}
+                onClick={() => setDraft(iso)}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+        <div className="row mt-4">
+          <button type="button" onClick={() => dialogRef.current?.close()}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (draft && draft >= minDate) onChange(draft);
+              dialogRef.current?.close();
+            }}
+          >
+            OK
+          </button>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
 function EventForm({
   event,
   submit,
@@ -215,64 +441,208 @@ function EventForm({
   event?: EventData;
   submit: (v: Values) => Promise<unknown>;
 }) {
+  const today = utcTodayIso();
+  const [currency, setCurrency] = useState(event?.currency || "INR");
+  const preset = BUDGET_PRESETS[currency] || BUDGET_PRESETS.USD;
+  const [minimum, setMinimum] = useState(
+    event?.minimum ?? (currency === "INR" ? "0" : "0"),
+  );
+  const [maximum, setMaximum] = useState(
+    event?.maximum ?? String(preset.max),
+  );
+  const [capacity, setCapacity] = useState(Number(event?.capacity || 12));
+  const [deadline, setDeadline] = useState(event?.deadline || "");
+  const [date, setDate] = useState(event?.date || "");
+
+  const sym = CURRENCY_SYMBOLS[currency] || currency;
+  const minNum = Math.max(0, Math.min(preset.max, Number(minimum) || 0));
+  const maxNum = Math.max(minNum, Math.min(preset.max, Number(maximum) || 0));
+  const minPct = (minNum / preset.max) * 100;
+  const maxPct = (maxNum / preset.max) * 100;
+  const capPct = ((capacity - 2) / 48) * 100;
+
+  const dateError =
+    deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline < today
+      ? "Registration deadline cannot be in the past."
+      : date &&
+          deadline &&
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(deadline) &&
+          date < deadline
+        ? "Gift exchange date must be on or after the registration deadline."
+        : "";
+
   return (
     <Form
       label={event ? "Save event" : "Create event"}
       success={event ? "Event updated" : undefined}
-      submit={submit}
+      submit={async (v) => {
+        if (dateError) throw Error(dateError);
+        if (Number(v.minimum) > Number(v.maximum))
+          throw Error("Minimum budget cannot exceed maximum budget");
+        return submit(v);
+      }}
     >
       <small>* Required fields</small>
-      <Field name="title" label="Event name" value={event?.title} max={80} />
+      <Field
+        name="title"
+        label="Event name"
+        placeholder="e.g. Winter Office Secret Santa"
+        value={event?.title}
+        max={80}
+      />
       <Field
         name="description"
         type="area"
         label="Description (optional)"
+        placeholder="Share theme, delivery details, or gift exchange notes"
         value={event?.description}
         max={600}
         optional
       />
       <div className="grid sm:grid-cols-2 gap-4">
         <Field
-          name="minimum"
-          label="Minimum budget"
-          type="number"
-          value={event?.minimum || "10"}
-          max={100000}
-        />
-        <Field
-          name="maximum"
-          label="Maximum budget"
-          type="number"
-          value={event?.maximum || "30"}
-          max={100000}
-        />
-        <Field
           name="currency"
           label="Currency"
-          choices={["USD", "EUR", "GBP", "CAD", "AUD", "INR", "NZD"]}
-          value={event?.currency || "USD"}
+          choices={["INR", "USD", "EUR", "GBP", "CAD", "AUD", "NZD"]}
+          value={currency}
+          onInput={(nextCur) => {
+            setCurrency(nextCur);
+            if (!event) {
+              const nextPreset = BUDGET_PRESETS[nextCur] || BUDGET_PRESETS.USD;
+              setMinimum("0");
+              setMaximum(String(nextPreset.max));
+            }
+          }}
         />
-        <Field
-          name="capacity"
-          label="Participant limit"
-          type="number"
-          min={2}
-          max={50}
-          value={event?.capacity || "12"}
-        />
-        <Field
+        <div>
+          <div className="range-header">
+            <label htmlFor="capacity-slider">
+              Participant limit
+              <span className="required" aria-hidden="true" />
+            </label>
+            <span className="range-badge">{capacity} participants</span>
+          </div>
+          <input
+            id="capacity-slider"
+            name="capacity"
+            type="range"
+            min={2}
+            max={50}
+            value={capacity}
+            className="single-slider"
+            style={{
+              background: `linear-gradient(to right, var(--brand-primary) ${capPct}%, var(--bg-page) ${capPct}%)`,
+            }}
+            onChange={(e) => setCapacity(Number(e.currentTarget.value))}
+          />
+        </div>
+      </div>
+
+      <div className="stack gap-2">
+        <span className="font-semibold">Budget range ({currency})</span>
+        <div className="dual-slider-box">
+          <div className="dual-track">
+            <div
+              className="dual-fill"
+              style={{ left: `${minPct}%`, width: `${Math.max(0, maxPct - minPct)}%` }}
+            />
+          </div>
+          <span className="dual-thumb-badge" style={{ left: `${minPct}%` }}>
+            {sym}
+            {minNum}
+          </span>
+          <span className="dual-thumb-badge" style={{ left: `${maxPct}%` }}>
+            {sym}
+            {maxNum}
+          </span>
+          <input
+            type="range"
+            aria-label="Minimum budget slider"
+            className="dual-range"
+            min={0}
+            max={preset.max}
+            step={preset.step}
+            value={minNum}
+            onChange={(e) => {
+              const val = Math.min(Number(e.currentTarget.value), maxNum);
+              setMinimum(String(val));
+            }}
+          />
+          <input
+            type="range"
+            aria-label="Maximum budget slider"
+            className="dual-range"
+            min={0}
+            max={preset.max}
+            step={preset.step}
+            value={maxNum}
+            onChange={(e) => {
+              const val = Math.max(Number(e.currentTarget.value), minNum);
+              setMaximum(String(val));
+            }}
+          />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <label>
+            Minimum budget
+            <span className="required" aria-hidden="true" />
+            <input
+              name="minimum"
+              type="number"
+              min={0}
+              max={100000}
+              step="0.01"
+              required
+              placeholder={`e.g. ${currency === "INR" ? "500" : "10"}`}
+              value={minimum}
+              onChange={(e) => setMinimum(e.currentTarget.value)}
+            />
+          </label>
+          <label>
+            Maximum budget
+            <span className="required" aria-hidden="true" />
+            <input
+              name="maximum"
+              type="number"
+              min={0}
+              max={100000}
+              step="0.01"
+              required
+              placeholder={`e.g. ${currency === "INR" ? "2000" : "50"}`}
+              value={maximum}
+              onChange={(e) => setMaximum(e.currentTarget.value)}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <CalendarField
           name="deadline"
           label="Registration deadline (UTC)"
-          type="date"
-          value={event?.deadline}
+          value={deadline}
+          minDate={today}
+          onChange={setDeadline}
         />
-        <Field
+        <CalendarField
           name="date"
           label="Gift exchange date"
-          type="date"
-          value={event?.date}
+          value={date}
+          minDate={
+            deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline >= today
+              ? deadline
+              : today
+          }
+          onChange={setDate}
         />
       </div>
+      {deadline && <CutoffBadge deadline={deadline} />}
+      {dateError && (
+        <span role="alert" className="error">
+          {dateError}
+        </span>
+      )}
     </Form>
   );
 }
@@ -281,16 +651,41 @@ export function Create() {
   return (
     <>
       <h2>Create an event</h2>
-      <section className="panel">
-        <p>
-          As organizer, you’ll also take part in the draw. Your display name
-          defaults to the part of your email before @. You can change it in My
-          profile.
-        </p>
-        <EventForm
-          submit={async (v) => go("/event/" + (await createEvent(v)))}
-        />
-      </section>
+      <div className="create-layout">
+        <section className="panel">
+          <p>
+            As organizer, you’ll also take part in the draw. Your display name
+            can be updated anytime in <Link to="/profile">My profile</Link>.
+          </p>
+          <EventForm
+            submit={async (v) => go("/event/" + (await createEvent(v)))}
+          />
+        </section>
+        <aside className="panel" aria-label="Event creation guide">
+          <h3>How your exchange works</h3>
+          <div className="preview-card">
+            <strong>1. Private invite link & QR</strong>
+            <small>
+              After creating, you’ll get a private 16-character code, scannable
+              QR, and WhatsApp share button.
+            </small>
+          </div>
+          <div className="preview-card">
+            <strong>2. Fair draw with exclusions</strong>
+            <small>
+              Add one-way or mutual pairing rules once at least 3 participants
+              have joined.
+            </small>
+          </div>
+          <div className="preview-card">
+            <strong>3. Private match reveals</strong>
+            <small>
+              Even organizers only see their own Secret Santa recipient and
+              wishlist.
+            </small>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }
@@ -312,8 +707,25 @@ function Info({ e }: { e: EventData }) {
     </>
   );
 }
+function extractInviteCode(raw: string) {
+  const trimmed = raw.trim();
+  if (/^[A-Za-z0-9_-]{16}$/.test(trimmed)) return trimmed;
+  try {
+    const u = new URL(trimmed, location.origin);
+    const candidate =
+      new URLSearchParams(u.hash.slice(1)).get("code") ||
+      u.searchParams.get("code") ||
+      "";
+    if (/^[A-Za-z0-9_-]{16}$/.test(candidate.trim())) return candidate.trim();
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
 export function Join() {
-  const params = new URLSearchParams(useLocation().hash.slice(1)),
+  const loc = useLocation(),
+    params = new URLSearchParams(loc.hash.slice(1) || loc.search),
     code = params.get("code"),
     go = useNavigate();
   return (
@@ -326,12 +738,19 @@ export function Join() {
           <Form
             label="View event"
             submit={async (v) => {
-              if (!/^[A-Za-z0-9_-]{16}$/.test(v.code.trim()))
-                throw Error("Enter the 16-character invitation code");
-              go("/join#code=" + v.code.trim());
+              const extracted = extractInviteCode(v.code || "");
+              if (!extracted)
+                throw Error(
+                  "Enter the 16-character invitation code or full invitation link",
+                );
+              go("/join#code=" + extracted);
             }}
           >
-            <Field name="code" label="Invitation code" />
+            <Field
+              name="code"
+              label="Invitation code"
+              placeholder="Paste 16-character code or full invitation link"
+            />
           </Form>
         )}{" "}
         {code && <button onClick={() => go("/join")}>Use another code</button>}
@@ -366,6 +785,13 @@ function Preview({ code }: { code: string }) {
     pending
   );
 }
+function nextStepLabel(e: EventData) {
+  if (e.status === "Complete") return "View exchange";
+  if (e.gift) return e.gift === "Assigned" ? "Reveal recipient" : "Update gift";
+  if (e.admin) return e.count >= 3 && e.status === "Open" ? "Draw names" : "Invite friends";
+  return "Add wishlist";
+}
+
 export function Dashboard() {
   type Page = {
     events: EventData[];
@@ -401,19 +827,103 @@ export function Dashboard() {
           </Link>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 gap-4 mb-6">
-        {events.map((e) => (
-          <Link key={e.id} className="panel" to={"/event/" + e.id}>
-            <small>
-              {e.admin ? "Organizer" : "Participant"} ·{" "}
-              {e.gift || "Awaiting draw"}
-            </small>
-            <h3>{e.title}</h3>
-            <Info e={e} />
-            {e.notice && <strong className="notice">{e.notice}</strong>}
-          </Link>
-        ))}
-      </div>
+      {events.length > 0 ? (
+        <div className="grid sm:grid-cols-2 gap-4 mb-6">
+          {events.map((e) => {
+            const cap = Math.max(1, Number(e.capacity) || 1);
+            const pct = Math.min(100, Math.round((e.count / cap) * 100));
+            return (
+              <article key={e.id} className="panel dash-card">
+                <div className="stack gap-2">
+                  <small className="role">
+                    {e.admin ? "Organizer" : "Participant"} ·{" "}
+                    {e.gift || "Awaiting draw"}
+                  </small>
+                  <h3>
+                    <Link to={"/event/" + e.id}>{e.title}</Link>
+                  </h3>
+                  <Info e={e} />
+                  <div className="progress-wrap">
+                    <div className="progress-meta">
+                      <span>Participants</span>
+                      <span>
+                        {e.count} / {e.capacity} joined
+                      </span>
+                    </div>
+                    <div
+                      className="progress-bar"
+                      role="progressbar"
+                      aria-valuenow={e.count}
+                      aria-valuemin={0}
+                      aria-valuemax={cap}
+                      aria-label={`${e.count} of ${e.capacity} joined`}
+                    >
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                  {e.notice && <strong className="notice">{e.notice}</strong>}
+                </div>
+                <Link className="btn" to={"/event/" + e.id}>
+                  {nextStepLabel(e)}
+                </Link>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <section className="empty-state" aria-label="No exchanges yet">
+          <svg
+            width="72"
+            height="72"
+            viewBox="0 0 72 72"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="36" cy="36" r="34" fill="var(--bg-page)" />
+            <rect
+              x="18"
+              y="30"
+              width="36"
+              height="24"
+              rx="4"
+              fill="var(--bg-surface)"
+              stroke="var(--brand-primary)"
+              strokeWidth="2.5"
+            />
+            <rect
+              x="15"
+              y="22"
+              width="42"
+              height="9"
+              rx="3"
+              fill="var(--brand-primary)"
+            />
+            <rect
+              x="33"
+              y="22"
+              width="6"
+              height="32"
+              fill="var(--border-soft)"
+            />
+          </svg>
+          <h3>No gift exchanges yet</h3>
+          <p>
+            Start your first Secret Santa group or join one with an invitation
+            code.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link className="btn" to="/create">
+              Create an Event
+            </Link>
+            <Link className="btn outline" to="/join">
+              Enter Invite Code
+            </Link>
+          </div>
+        </section>
+      )}
       {next && (
         <Form
           label="Load more exchanges"
@@ -422,9 +932,6 @@ export function Dashboard() {
             setMore({ ...page, events: [...events, ...page.events] });
           }}
         />
-      )}
-      {!events.length && (
-        <p className="mb-6">Your first exchange will appear here.</p>
       )}
       <details className="panel">
         <summary>My profile · {profile.name}</summary>
@@ -461,20 +968,130 @@ const fields = {
 };
 function Wishlist({
   wish,
+  currency,
+  minimum,
+  maximum,
   save,
 }: {
   wish: Wish;
+  currency: string;
+  minimum: string;
+  maximum: string;
   save: (v: Wish) => Promise<unknown>;
 }) {
   const [keys, change] = useState(wish.items.map((_, i) => i));
+  const [names, setNames] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.name || ""])),
+  );
+  const [descriptions, setDescriptions] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.description || ""])),
+  );
+  const [urls, setUrls] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.url || ""])),
+  );
+  const [prices, setPrices] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.price || ""])),
+  );
+  const [categories, setCategories] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.category || ""])),
+  );
+  const [detailValues, setDetailValues] = useState<Values>(() => ({
+    ...wish.details,
+  }));
+  const [addWarning, setAddWarning] = useState("");
+  const [preview, setPreview] = useState(false);
+  const sym = CURRENCY_SYMBOLS[currency] || currency;
+  const minBudget = Number(minimum);
+  const maxBudget = Number(maximum);
+  const hasBlankRow = keys.some((i) => !(names[i] ?? "").trim());
+  const previewItems = keys
+    .map((i) => ({
+      name: (names[i] ?? "").trim(),
+      description: (descriptions[i] ?? "").trim(),
+      url: (urls[i] ?? "").trim(),
+      price: (prices[i] ?? "").trim(),
+      category: (categories[i] ?? "").trim(),
+    }))
+    .filter((it) => it.name);
+  const hasAnyDetails = Object.keys(fields).some((k) =>
+    (detailValues[k] || "").trim(),
+  );
+
   return (
     <details className="panel">
       <summary>My wishlist</summary>
+      <div className="row mb-4">
+        <p>Only you and your assigned giver can see these ideas.</p>
+        <button
+          type="button"
+          className="btn outline"
+          aria-pressed={preview}
+          onClick={() => setPreview((p) => !p)}
+        >
+          {preview ? "Hide Santa preview" : "Preview what my Santa sees"}
+        </button>
+      </div>
+      {preview && (
+        <div className="preview-card mb-4" aria-label="Santa wishlist preview">
+          <strong>What your Secret Santa sees</strong>
+          {previewItems.length === 0 && !hasAnyDetails ? (
+            <p className="notice">
+              Your wishlist is empty right now — add a few ideas or preferences
+              so your Secret Santa has clues to shop with!
+            </p>
+          ) : (
+            <>
+              {previewItems.map((it, idx) => {
+                const pNum = Number(it.price);
+                const hasPrice = it.price !== "" && !Number.isNaN(pNum);
+                const inBudget =
+                  hasPrice && pNum >= minBudget && pNum <= maxBudget;
+                return (
+                  <article key={idx}>
+                    <div className="row">
+                      <strong>{it.name}</strong>
+                      {hasPrice && (
+                        <span
+                          className={
+                            inBudget ? "pill pill-success" : "pill pill-warning"
+                          }
+                        >
+                          {sym}
+                          {it.price} ·{" "}
+                          {inBudget ? "Fits budget" : "Outside budget"}
+                        </span>
+                      )}
+                    </div>
+                    {(it.description || it.category) && (
+                      <p>
+                        {[it.description, it.category]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
+                    {it.url && <ProductLink value={it.url} />}
+                  </article>
+                );
+              })}
+              {Object.entries(fields).map(
+                ([k, l]) =>
+                  (detailValues[k] || "").trim() && (
+                    <p key={k}>
+                      {l} · {detailValues[k]}
+                    </p>
+                  ),
+              )}
+            </>
+          )}
+        </div>
+      )}
       <Form
         label="Save wishlist"
         success="Wishlist saved"
-        submit={(v) =>
-          save({
+        submit={(v) => {
+          if (keys.some((i) => !(v["name" + i] || "").trim()))
+            throw Error("Each gift idea needs a gift name.");
+          return save({
             details: Object.fromEntries(
               Object.keys(fields).map((k) => [k, v[k]]),
             ),
@@ -482,57 +1099,122 @@ function Wishlist({
               Object.fromEntries(
                 ["name", "description", "url", "price", "category"].map((k) => [
                   k,
-                  v[k + i],
+                  (v[k + i] || "").trim(),
                 ]),
               ),
             ),
-          })
-        }
+          });
+        }}
       >
-        <p>Only you and your assigned giver can see these ideas.</p>
-        {keys.map((i) => (
-          <article key={i} className="stack">
-            {[
-              "Gift name",
-              "Description",
-              "Product URL",
-              "Estimated price",
-              "Category",
-            ].map((label, j) => {
-              const k = ["name", "description", "url", "price", "category"][j];
-              return (
-                <Field
-                  key={k}
-                  name={k + i}
-                  label={label}
-                  optional={!!j}
-                  type={j === 2 ? "url" : j === 3 ? "number" : "text"}
-                  max={j === 3 ? 100000 : j === 2 ? 300 : 120}
-                  value={wish.items[i]?.[k]}
-                />
-              );
-            })}
-            <small>Use an HTTPS product link without sign-in details.</small>
-            <button
-              type="button"
-              onClick={() => change(keys.filter((x) => x !== i))}
-            >
-              Remove idea
-            </button>
-          </article>
-        ))}
+        {keys.map((i) => {
+          const rawPrice = prices[i] ?? "";
+          const numPrice = Number(rawPrice);
+          const showBudgetPill =
+            rawPrice.trim() !== "" && !Number.isNaN(numPrice);
+          const inBudget =
+            showBudgetPill && numPrice >= minBudget && numPrice <= maxBudget;
+          return (
+            <article key={i} className="stack">
+              {[
+                "Gift name",
+                "Description",
+                "Product URL",
+                `Estimated price (${sym})`,
+                "Category",
+              ].map((label, j) => {
+                const k = ["name", "description", "url", "price", "category"][j];
+                return (
+                  <Field
+                    key={k}
+                    name={k + i}
+                    label={label}
+                    optional={!!j}
+                    type={j === 2 ? "url" : j === 3 ? "number" : "text"}
+                    max={j === 3 ? 100000 : j === 2 ? 300 : 120}
+                    placeholder={
+                      j === 0
+                        ? "e.g. Ceramic pour-over kettle"
+                        : j === 2
+                          ? "https://..."
+                          : undefined
+                    }
+                    value={wish.items[i]?.[k]}
+                    onInput={(val) => {
+                      if (j === 0) {
+                        setNames((prev) => ({ ...prev, [i]: val }));
+                        if (val.trim()) setAddWarning("");
+                      } else if (j === 1) {
+                        setDescriptions((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 2) {
+                        setUrls((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 3) {
+                        setPrices((prev) => ({ ...prev, [i]: val }));
+                      } else if (j === 4) {
+                        setCategories((prev) => ({ ...prev, [i]: val }));
+                      }
+                    }}
+                  />
+                );
+              })}
+              {showBudgetPill && (
+                <span
+                  className={inBudget ? "pill pill-success" : "pill pill-warning"}
+                >
+                  {inBudget
+                    ? `Fits budget (${sym}${minimum}–${sym}${maximum})`
+                    : `Outside budget (${sym}${minimum}–${sym}${maximum})`}
+                </span>
+              )}
+              <small>Use an HTTPS product link without sign-in details.</small>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddWarning("");
+                  change(keys.filter((x) => x !== i));
+                }}
+              >
+                Remove idea
+              </button>
+            </article>
+          );
+        })}
+        {addWarning && (
+          <span role="alert" className="error">
+            {addWarning}
+          </span>
+        )}
         {keys.length < 6 && (
           <button
             type="button"
-            onClick={() =>
-              change([...keys, Math.max(wish.items.length, ...keys) + 1])
-            }
+            aria-disabled={hasBlankRow}
+            onClick={() => {
+              if (hasBlankRow) {
+                setAddWarning(
+                  "Enter a gift name for the current idea before adding another.",
+                );
+                return;
+              }
+              setAddWarning("");
+              const nextKey = Math.max(wish.items.length, ...keys, -1) + 1;
+              setNames((prev) => ({ ...prev, [nextKey]: "" }));
+              setPrices((prev) => ({ ...prev, [nextKey]: "" }));
+              change([...keys, nextKey]);
+            }}
           >
             + Add gift idea
           </button>
         )}
         {Object.entries(fields).map(([k, l]) => (
-          <Field key={k} optional name={k} label={l} value={wish.details[k]} />
+          <Field
+            key={k}
+            optional
+            name={k}
+            label={l}
+            value={wish.details[k]}
+            onInput={(val) =>
+              setDetailValues((prev) => ({ ...prev, [k]: val }))
+            }
+          />
         ))}
       </Form>
     </details>
@@ -597,12 +1279,114 @@ function Recipient({ wish }: { wish: Wish }) {
     </>
   );
 }
+function StageStepper({ e }: { e: EventData }) {
+  const drawn = !!e.gift;
+  const stage =
+    e.status === "Complete"
+      ? 3
+      : drawn
+        ? 2
+        : e.count >= 3
+          ? 1
+          : 0;
+  const stages = ["Inviting", "Ready to Draw", "Gifting", "Complete"];
+  return (
+    <div className="stack gap-2">
+      <ol className="stepper" aria-label="Event progress">
+        {stages.map((label, idx) => {
+          const state =
+            idx < stage ? "done" : idx === stage ? "current" : "upcoming";
+          return (
+            <li
+              key={label}
+              className={`step-item ${state}`}
+              aria-current={state === "current" ? "step" : undefined}
+            >
+              <span className="step-dot" aria-hidden="true">
+                {state === "done" ? "✓" : idx + 1}
+              </span>
+              <span>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {!drawn && e.count < 3 && (
+        <span className="pill pill-warning" role="status">
+          Need at least 3 participants before names can be drawn
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ShareKit({ title, link }: { title: string; link: string }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => {
+    let active = true;
+    QRCode.toString(link, {
+      type: "svg",
+      margin: 1,
+      color: { dark: "#2b2b2b", light: "#ffffff" },
+    })
+      .then((out) => {
+        if (active) setSvg(out);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [link]);
+  const whatsappUrl =
+    "https://wa.me/?text=" +
+    encodeURIComponent(`Join "${title}" on Secret Santa, Sorted! ${link}`);
+  return (
+    <div className="share-kit">
+      <div className="share-controls">
+        <input aria-label="Invitation link" readOnly value={link} />
+        <div className="flex flex-wrap gap-3">
+          <Form
+            key={link}
+            label="Copy link"
+            success="Link copied"
+            submit={async () => {
+              try {
+                await navigator.clipboard.writeText(link);
+              } catch {
+                throw Error("Select and copy the invitation link above.");
+              }
+            }}
+          />
+          <a
+            className="btn outline"
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Share on WhatsApp
+          </a>
+        </div>
+      </div>
+      {svg && (
+        <div className="qr-box">
+          <div
+            aria-label="Event invitation QR code"
+            role="img"
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+          <small>Scan to join</small>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Exchange() {
   const { id } = useParams(),
     path = "/events/" + id,
     go = useNavigate(),
     { data: e, pending, reload } = useLoad<EventData>(path);
   const [match, setMatch] = useState<EventData["match"]>();
+  const [blurred, setBlurred] = useState(false);
   useEffect(() => {
     function hide() {
       setMatch(undefined);
@@ -643,6 +1427,7 @@ export function Exchange() {
     <>
       <Link to="/dashboard">← My exchanges</Link>
       <h2>{e.title}</h2>
+      <StageStepper e={e} />
       <section className="panel">
         <strong className="role">
           {e.admin ? "Organizer" : "Participant"} · Confirmed
@@ -658,13 +1443,26 @@ export function Exchange() {
             <p>Reveal your recipient when you’re somewhere private.</p>
           )}
           {match && match.assignmentVersion === e.assignmentVersion ? (
-            <>
-              <h3>You’re giving to {match.name}</h3>
-              <Recipient wish={match.wish} />
-              <button onClick={() => setMatch(undefined)}>
-                Hide recipient
-              </button>
-            </>
+            <div className="gift-reveal-stage">
+              <GiftRevealBox />
+              <div className={blurred ? "reveal-card-body reveal-blurred" : "reveal-card-body"}>
+                <h3>You’re giving to {match.name}</h3>
+                <Recipient wish={match.wish} />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn outline"
+                  aria-pressed={blurred}
+                  onClick={() => setBlurred((b) => !b)}
+                >
+                  {blurred ? "Show recipient details" : "Privacy blur"}
+                </button>
+                <button onClick={() => setMatch(undefined)}>
+                  Hide recipient
+                </button>
+              </div>
+            </div>
           ) : (
             <Form label="Reveal my recipient" submit={() => act("/reveal")} />
           )}
@@ -693,7 +1491,13 @@ export function Exchange() {
         </details>
       )}
       {!done && (
-        <Wishlist wish={e.wish} save={(v) => act("/my-wishlist", "PUT", v)} />
+        <Wishlist
+          wish={e.wish}
+          currency={e.currency}
+          minimum={e.minimum}
+          maximum={e.maximum}
+          save={(v) => act("/my-wishlist", "PUT", v)}
+        />
       )}
       {e.admin && (
         <>
@@ -705,19 +1509,7 @@ export function Exchange() {
                 event and request to join while registration is open.
               </small>
               <strong className="code">{e.code}</strong>
-              <input aria-label="Invitation link" readOnly value={link} />
-              <Form
-                key={e.code}
-                label="Copy link"
-                success="Invitation link copied"
-                submit={async () => {
-                  try {
-                    await navigator.clipboard.writeText(link);
-                  } catch {
-                    throw Error("Select and copy the invitation link above.");
-                  }
-                }}
-              />
+              <ShareKit title={e.title} link={link} />
               <Form
                 label="Close registration"
                 confirm="No more participants will be able to join."
