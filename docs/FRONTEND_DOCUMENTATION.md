@@ -1,6 +1,6 @@
 # Frontend
 
-src/main.tsx mounts BrowserRouter, header, session guard and authentication screens. Public / renders Home.tsx and the responsive Present.tsx photograph. Section links target how, features and privacy. Protected URLs retain the requested path and invitation fragment during sign-in. Logout returns home. Unknown authenticated URLs redirect to /dashboard.
+frontend/src/main.tsx mounts BrowserRouter, header, session guard and authentication screens. Public / renders Home.tsx and the responsive Present.tsx photograph. Section links target how, features and privacy. Protected URLs retain the requested path and invitation fragment during sign-in. Logout returns home. Unknown authenticated URLs redirect to /dashboard.
 
 |Path|Purpose|
 |---|---|
@@ -10,9 +10,9 @@ src/main.tsx mounts BrowserRouter, header, session guard and authentication scre
 |/join and /join#code=…|Invite lookup and explicit confirmation|
 |/event/:id|Role-specific management, wishlist, reveal and tracking|
 
-src/events.tsx provides shared Form, Field, Info, useLoad and event components. Forms use native constraints, named controls, server validation feedback and native dialog confirmation. Dates use UTC calendar days. Numeric inputs are sent as strings. Save wishlist after adding or removing ideas. The client checks assignmentVersion against the refreshed event before showing a recipient. Hiding, leaving the page or a stale write clears the visible match. Use Refresh event after other participants make changes. Unsaved fields will reset.
+frontend/src/events.tsx provides shared Form, Field, Info, useLoad and event components. Forms use native constraints, named controls, server validation feedback and native dialog confirmation. Dates use UTC calendar days. Numeric inputs are sent as strings. Save wishlist after adding or removing ideas. The client checks assignmentVersion against the refreshed event before showing a recipient. Hiding, leaving the page or a stale write clears the visible match. Use Refresh event after other participants make changes. Unsaved fields will reset.
 
-src/service.ts obtains tokens and passes Fetch errors to the active screen. src/style.css uses Tailwind, local DM Sans and Fraunces, fluid headings, keyboard focus and reduced-motion overrides. Verify form validation with npm test and run tests/browser.py for desktop and mobile flows. Additional browser and assistive technology testing remains advisable.
+frontend/src/service.ts obtains tokens and passes Fetch errors to the active screen. frontend/src/style.css uses Tailwind, local DM Sans and Fraunces, fluid headings, keyboard focus and reduced-motion overrides. Verify form validation with npm --prefix frontend test and run tests/browser.py for desktop and mobile flows. Additional browser and assistive technology testing remains advisable.
 
 ## Interaction audit
 

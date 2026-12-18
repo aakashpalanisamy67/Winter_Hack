@@ -65,7 +65,7 @@ def check(p, label, axe=True):
             snapshot(p, label + str(w))
     if axe:
         if not p.evaluate("!!window.axe"):
-            p.add_script_tag(path="node_modules/axe-core/axe.min.js")
+            p.add_script_tag(path="frontend/node_modules/axe-core/axe.min.js")
         a11y[label] = p.evaluate(
             """async()=> (await axe.run({runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}})).violations.map(v=>[v.id,v.nodes.length,v.nodes[0].target])"""
         )

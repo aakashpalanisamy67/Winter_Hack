@@ -4,13 +4,13 @@ frontend:
     preBuild:
       commands:
         - nvm install 24
-        - npm ci
+        - npm --prefix frontend ci
     build:
       commands:
-        - node scripts/validate-cloud.mjs
-        - npm run build
+        - node frontend/scripts/validate-cloud.mjs
+        - npm --prefix frontend run build
   artifacts:
-    baseDirectory: dist
+    baseDirectory: frontend/dist
     files:
       - '**/*'
   cache:

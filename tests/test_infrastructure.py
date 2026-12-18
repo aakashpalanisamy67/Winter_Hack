@@ -76,10 +76,10 @@ def test_gateway_and_cognito():
 
 def test_amplify_inputs():
     build = yaml.safe_load(Path("amplify.yml").read_text())["frontend"]
-    assert build["artifacts"]["baseDirectory"] == "dist"
+    assert build["artifacts"]["baseDirectory"] == "frontend/dist"
     assert build["phases"]["build"]["commands"] == [
-        "node scripts/validate-cloud.mjs",
-        "npm run build",
+        "node frontend/scripts/validate-cloud.mjs",
+        "npm --prefix frontend run build",
     ]
     env = {
         "VITE_POOL": "us-east-1_ABC",
@@ -94,7 +94,7 @@ def test_amplify_inputs():
         (env | {"VITE_POOL": "us-west-2_ABC"}, False),
     ]:
         result = subprocess.run(
-            ["node", "scripts/validate-cloud.mjs"],
+            ["node", "frontend/scripts/validate-cloud.mjs"],
             env=env_path(config),
             capture_output=True,
         )
