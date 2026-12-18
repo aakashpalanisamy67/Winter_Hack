@@ -1,0 +1,11 @@
+# Session management
+
+POST /login generates 32 random bytes, rotates the cookie and deletes the previous session in one transaction. The session partition stores a SHA-256 digest as sort key, account subject and email, a random public generation marker, last activity and absolute expiry in milliseconds, and a revision. No password or provider credential is retained in the session. Domain roles are read from current event records. There is no separate role elevation endpoint. Future account privilege elevation must reauthenticate and rotate the session.
+
+Every protected call performs a consistent lookup. At or after 1,800,000 ms since login or the latest accepted POST /activity, Lambda conditionally deletes the record and responds with 401 and cookie removal. After eight hours even active users must sign in again. DynamoDB TTL at the absolute deadline is asynchronous housekeeping. Revision checks prevent a delayed activity write from recreating a deleted row. Expiry and activity conflicts retry against current state. Logout deletes the current row. Requests already authorized can finish.
+
+The app mounts one timer manager across routes. Trusted clicks, key presses, touch endings and input trigger activity reports. Bursts are coalesced to one report per second with a trailing update. Server receipt time controls the deadline. Navigation without input, API reads, other writes, polling, visibility changes and tab notifications never extend it. Browser suspension and network delay can affect display timing. A server cannot prove human presence from an HTTP request.
+
+At five minutes remaining the modal counts down and ignores incidental input. Continue Session must receive a successful activity response. Log Out Now uses the regular logout endpoint. At zero the view is hidden while a read checks for activity in other tabs. Expiration or logout unmounts private routes, clears the event retry key and returns to /login. Hidden views require revalidation on return. Restored history pages reload.
+
+BroadcastChannel carries logout, account-change and recheck signals. No message grants access. The public generation marker prevents stale forms from acting as a newly signed-in account. Separate browser profiles have independent sessions. Use separate contexts for multiple test users.

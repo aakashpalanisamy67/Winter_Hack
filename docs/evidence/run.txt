@@ -1,0 +1,55 @@
+recheck.log
+All checks passed!
+69 passed in 10.23s
+Function entries 35 / 35
+1 passed in 2.01s
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+Build Succeeded
+PASS
+
+final.log
+15 passed in 0.90s
+/workspace/sorted/template.yaml is a valid SAM Template. This is according to basic SAM Validation, for additional validation, please run with "--lint" option
+/workspace/sorted/template.yaml is a valid SAM Template
+Transformed gateway and JWT authorizer passed
+Generated policy matches AWS authorization catalog v1.5
+dist/assets/index-NDG9BrWT.css                         13.38 kB │ gzip:   4.20 kB
+dist/assets/index-BTbSc7XC.js                         416.99 kB │ gzip: 128.32 kB
+✓ built in 909ms
+
+scan.log
+found 0 vulnerabilities
+No broken requirements found.
+No known vulnerabilities found
+
+browsers.log
+Production bundle passed local routing and CSP checks
+PASS lost create response, stale profile, dashboard paging and logout/back
+Chromium passed at 1440, 820 and 390 px
+
+reforms.log
+create requests 1
+PASS
+
+reflow.log
+home [] []
+login [] []
+registration [] []
+empty-dashboard [] []
+create [] []
+edit [] []
+preview [] []
+participant [] []
+join [] []
+11 enrolled
+wishlist [] []
+roster [] []
+modal [] []
+reveal [] []
+10 private reveals
+complete [] []
+profile [] []
+error [] []
+PASS 45 audit rows
+

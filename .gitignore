@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+*.sqlite*
+__pycache__/
+.venv/
+.aws-sam/
+.pytest_cache/
+.ruff_cache/
+qa-output/

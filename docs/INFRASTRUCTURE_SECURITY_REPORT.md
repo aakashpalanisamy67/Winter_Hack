@@ -1,0 +1,13 @@
+# AWS configuration review
+
+**PASS for static configuration, transformed policy and offline hosting tests. BLOCKED for live enforcement.**
+
+- Cognito has verified email recovery, mixed-case 12-character minimum passwords, no client secret, user existence error suppression, revocation enabled, 15-minute ID and access tokens and seven-day refresh tokens. Sign-in uses SRP. Live signature validation belongs to HTTP API. Lambda checks verified identity, issuer, audience, token purpose and expiration using trusted claims. Keep direct invoke permissions restricted.
+- Five authenticated proxy methods were checked after transformation. OPTIONS remains available to HTTP API. CORS allows one configured HTTPS origin, Authorization and Content-Type. Default stage throttling is 30 requests/second with burst 60. These aggregate limits do not guarantee account fairness. Monitor actual usage, costs and abuse before increasing quotas.
+- Records uses encrypted on-demand storage, retention and point-in-time recovery. The service role has GetItem, Query, BatchGetItem and transaction-scoped PutItem and DeleteItem on the Records ARN. The AWS DynamoDB service catalog v1.5 lists TransactWriteItems as an operation whose members are authorized individually. There is no separate IAM action with that name. No broader permission was added. [IAM evidence and operations](DATABASE_DOCUMENTATION.md).
+- Amplify validates public regional configuration before the build. The production artifact has a restrictive connection policy. Hosting defines HSTS, no-referrer, nosniff, frame denial, feature permissions and CSP. Install the five SPA rewrites separately. Local fixture checks used intercepted requests and an example host.
+- GitHub Actions uses read-only repository permissions and no deployment credentials. The workflow now runs the added browser cases with a temporary database. Hosted execution is unverified. Actions currently use major tags. Review immutable pinning, lockfile changes, tool freshness and branch protection before enabling automatic release.
+
+## Release gate
+
+Use [the deployment checklist](DEPLOYMENT_GUIDE.md) only with explicit authorization. Confirm the HTTPS origin belongs to the intended branch and the public client and pool belong to the intended account. Exercise Cognito emails and refresh, expired and wrong-pool tokens, preflight, actual Lambda role restrictions, parallel transactions and throttling with synthetic data. Confirm no access logs contain bodies, credentials or legacy invite paths. Check CloudWatch retention, alarms and spending controls. Run [an isolated restore](DATA_INTEGRITY_REPORT.md). Do not infer any of these results from a SAM build.

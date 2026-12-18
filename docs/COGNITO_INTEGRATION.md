@@ -1,0 +1,7 @@
+# Cognito integration
+
+Keep the verified-email pool and public app client. Amplify handles signup, confirmation, resend and password recovery with in-memory token storage. Login sends credentials over HTTPS to Lambda. Enable ALLOW_USER_PASSWORD_AUTH and token revocation as in template.yaml. The BFF calls InitiateAuth with USER_PASSWORD_AUTH. Unconfirmed users return to email verification. Unsupported challenges fail closed.
+
+PyJWT uses the configured pool JWKS, RS256, issuer, app client audience, issued-at and expiry. Lambda checks ID token use, verified email and subject. No browser-supplied JWT or gateway claim can create a session. The returned refresh token is revoked in the exchange before issuing the cookie. A revocation failure blocks session creation. There is no retained provider token to revoke at logout. See [Cognito ID tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-id-token.html) and [token revocation](https://docs.aws.amazon.com/cognito/latest/developerguide/token-revocation.html).
+
+The 15-minute JWT lifetime governs identity verification. The independent application session never reuses expired tokens. Provider password resets, account disablement or external global sign-out do not proactively invalidate existing application rows. For immediate administrative termination delete affected session records. Review that operational requirement before launch.
