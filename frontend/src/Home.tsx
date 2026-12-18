@@ -55,7 +55,7 @@ export function Home({
     const r = stage.current.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;
     const y = (e.clientY - r.top) / r.height - 0.5;
-    mv.current.cameraOrbit = `${-x * 40}deg ${86 + y * 8}deg 1.6m`;
+    mv.current.cameraOrbit = `${-x * 40}deg ${86 - y * 8}deg 1.28m`;
   };
   const onLeave = () => {
     if (mv.current) mv.current.cameraOrbit = BASE_ORBIT;

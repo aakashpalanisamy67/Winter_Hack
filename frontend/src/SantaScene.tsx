@@ -33,7 +33,7 @@ declare module "react" {
   }
 }
 
-export const BASE_ORBIT = "0deg 86deg 1.6m";
+export const BASE_ORBIT = "0deg 86deg 1.28m";
 
 export function SantaScene({
   mvRef,
@@ -73,10 +73,10 @@ export function SantaScene({
         disable-pan=""
         interaction-prompt="none"
         camera-orbit={BASE_ORBIT}
-        camera-target="-0.05m 0.6m 0"
-        field-of-view="30deg"
-        min-field-of-view="30deg"
-        max-field-of-view="30deg"
+        camera-target="-0.04m 0.68m 0"
+        field-of-view="26deg"
+        min-field-of-view="26deg"
+        max-field-of-view="26deg"
         environment-image="neutral"
         exposure="1.15"
         shadow-intensity="0"

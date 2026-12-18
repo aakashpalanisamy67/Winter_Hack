@@ -1,13 +1,17 @@
 .santa-hero-shell {
+  --hero-title-x: 0px;
+  --hero-title-y: clamp(20px, 3.5vh, 40px);
   font-family: var(--font-body);
   background: var(--bg);
   min-height: 100vh;
+  overflow-x: clip;
 }
 .santa-hero-shell .stage {
   position: relative;
   width: 100%;
-  height: 100svh;
-  min-height: 600px;
+  height: calc(100svh - 40px);
+  min-height: 580px;
+  padding: 0;
   overflow: hidden;
   background: var(--bg);
   color: var(--ink);
@@ -69,26 +73,35 @@
 }
 .santa-hero-shell h1 {
   position: absolute;
-  top: 13%;
+  top: 10%;
   left: 0;
   right: 0;
+  width: 100%;
+  max-width: none;
   text-align: center;
-  font: 400 clamp(56px, 13vw, 150px) / 1.05 var(--font-display);
+  font: 400 clamp(56px, 15.5vw, 240px) / 1.02 var(--font-display);
   z-index: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   margin: 0;
   color: var(--ink);
+  pointer-events: none;
+  transform: translate(var(--hero-title-x), var(--hero-title-y));
 }
 .santa-hero-shell .santa {
   position: absolute;
   left: 50%;
   bottom: 0;
   transform: translateX(-50%);
-  width: min(520px, 58%);
+  width: min(680px, 72%);
   aspect-ratio: 1 / 1.1;
   z-index: 2;
-  filter: drop-shadow(0 30px 40px rgba(120, 20, 20, 0.25));
+  filter: drop-shadow(0 26px 34px rgba(43, 43, 43, 0.22))
+    drop-shadow(0 6px 12px rgba(43, 43, 43, 0.12));
+}
+.santa-hero-shell[data-theme="red"] .santa {
+  filter: drop-shadow(0 28px 36px rgba(60, 8, 10, 0.38))
+    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.22));
 }
 .santa-hero-shell .santa .fallback {
   position: absolute;
@@ -97,6 +110,8 @@
   height: 100%;
   object-fit: contain;
   object-position: bottom;
+  transform: scale(1.08);
+  transform-origin: bottom center;
 }
 .santa-hero-shell .santa model-viewer {
   position: absolute;
@@ -162,7 +177,10 @@
   color: var(--ink);
   text-decoration: none;
 }
-.santa-hero-shell .cta {
+.santa-hero-shell a.cta,
+.santa-hero-shell a.cta:visited,
+.santa-hero-shell a.cta:hover,
+.santa-hero-shell a.cta:focus-visible {
   position: absolute;
   left: 50%;
   bottom: 26px;
@@ -178,8 +196,9 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
   transition: transform 0.2s;
   text-decoration: none;
+  white-space: nowrap;
 }
-.santa-hero-shell .cta:hover {
+.santa-hero-shell a.cta:hover {
   transform: translateX(-50%) translateY(-2px);
 }
 .santa-hero-shell .orbit {
@@ -214,8 +233,10 @@
 }
 .santa-hero-shell .toggle {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 20px;
+  bottom: 16px;
+  padding: 8px 14px;
+  font-size: 13px;
   z-index: 10;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -229,6 +250,9 @@
   }
 }
 @media (max-width: 760px) {
+  .santa-hero-shell h1 {
+    font-size: clamp(46px, 13.5vw, 88px);
+  }
   .santa-hero-shell .info {
     right: 5%;
     top: 62%;
@@ -238,7 +262,7 @@
     display: none;
   }
   .santa-hero-shell .santa {
-    width: 78%;
+    width: 90%;
   }
   .santa-hero-shell nav {
     left: 20px;

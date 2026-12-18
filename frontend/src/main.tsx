@@ -569,8 +569,11 @@ export function App() {
           </div>
         </dialog>
       )}
-      <footer>
+      <footer className={isHome ? "home-footer" : undefined}>
         <Brand />
+        <span className="footer-sep" aria-hidden="true">
+          ·
+        </span>
         <small>© {new Date().getFullYear()} Secret Santa, Sorted</small>
       </footer>
     </div>
