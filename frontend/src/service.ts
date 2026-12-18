@@ -157,7 +157,12 @@ export async function logout() {
 }
 export async function auth(
   mode: string,
-  { email: username, password, code: confirmationCode }: Record<string, string>,
+  {
+    email: username,
+    password,
+    code: confirmationCode,
+    name,
+  }: Record<string, string>,
 ) {
   checkConfig();
 
@@ -168,6 +173,13 @@ export async function auth(
         "POST",
         { email: username, password },
       );
+      if (mode === "Register" && name?.trim()) {
+        await api("/me", "PATCH", {
+          name: name.trim(),
+          preferences: "",
+          revision: 0,
+        });
+      }
       channel?.postMessage({ type: "changed" });
       return "Done";
     } catch (e) {
@@ -187,7 +199,12 @@ export async function auth(
           await signUp({
             username,
             password,
-            options: { userAttributes: { email: username } },
+            options: {
+              userAttributes: {
+                email: username,
+                ...(name?.trim() ? { name: name.trim() } : {}),
+              },
+            },
           })
         ).isSignUpComplete
           ? "Sign in"

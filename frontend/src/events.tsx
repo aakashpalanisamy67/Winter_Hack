@@ -163,6 +163,7 @@ export function Field({
   choices,
   autoComplete,
   minLength,
+  placeholder,
   onInput,
 }: {
   name: string;
@@ -175,15 +176,23 @@ export function Field({
   choices?: string[];
   autoComplete?: string;
   minLength?: number;
+  placeholder?: string;
   onInput?: (value: string) => void;
 }) {
-  const props = { name, defaultValue: value, required: !optional };
+  const props = { name, defaultValue: value, required: !optional, placeholder };
   return (
     <label>
       {label}
       {!optional && <span className="required" aria-hidden="true" />}
       {choices ? (
-        <select {...props}>
+        <select
+          name={name}
+          defaultValue={value}
+          required={!optional}
+          onChange={
+            onInput ? (event) => onInput(event.currentTarget.value) : undefined
+          }
+        >
           {choices.map((c) => (
             <option key={c}>{c}</option>
           ))}
@@ -208,6 +217,221 @@ export function Field({
     </label>
   );
 }
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  INR: "₹",
+  USD: "$",
+  EUR: "€",
+  GBP: "£",
+  CAD: "CA$",
+  AUD: "A$",
+  NZD: "NZ$",
+};
+
+const BUDGET_PRESETS: Record<string, { max: number; step: number }> = {
+  INR: { max: 5000, step: 50 },
+  USD: { max: 200, step: 5 },
+  EUR: { max: 200, step: 5 },
+  GBP: { max: 200, step: 5 },
+  CAD: { max: 200, step: 5 },
+  AUD: { max: 200, step: 5 },
+  NZD: { max: 200, step: 5 },
+};
+
+function utcTodayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function CutoffBadge({ deadline }: { deadline: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return null;
+  const cutoff = new Date(deadline + "T23:59:59Z");
+  if (Number.isNaN(cutoff.getTime())) return null;
+  const diff = cutoff.getTime() - nowMs;
+  const localText = cutoff.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  let remaining = "Closed";
+  if (diff > 0) {
+    const mins = Math.floor(diff / 60000);
+    const days = Math.floor(mins / 1440);
+    const hours = Math.floor((mins % 1440) / 60);
+    const remMins = mins % 60;
+    remaining =
+      days > 0
+        ? `${days}d ${hours}h left`
+        : hours > 0
+          ? `${hours}h ${remMins}m left`
+          : `${remMins}m left`;
+  }
+  return (
+    <div className="cutoff-badge" role="status" aria-live="polite">
+      <span>Local cutoff: {localText}</span>
+      <span className={diff > 0 ? "pill pill-success" : "pill pill-error"}>
+        {remaining}
+      </span>
+    </div>
+  );
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+function CalendarField({
+  name,
+  label,
+  value,
+  minDate,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  minDate: string;
+  onChange: (v: string) => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : minDate || utcTodayIso();
+  const [viewYear, setViewYear] = useState(() => Number(baseDate.slice(0, 4)));
+  const [viewMonth, setViewMonth] = useState(
+    () => Number(baseDate.slice(5, 7)) - 1,
+  );
+  const [draft, setDraft] = useState(value);
+
+  function openPicker() {
+    const seed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : minDate;
+    setViewYear(Number(seed.slice(0, 4)));
+    setViewMonth(Number(seed.slice(5, 7)) - 1);
+    setDraft(value || seed);
+    dialogRef.current?.showModal();
+  }
+
+  const firstDay = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();
+  const daysInMonth = new Date(
+    Date.UTC(viewYear, viewMonth + 1, 0),
+  ).getUTCDate();
+  const currentYear = Number(utcTodayIso().slice(0, 4));
+  const years = Array.from({ length: 10 }, (_, i) => currentYear + i);
+
+  return (
+    <div className="stack gap-1">
+      <label>
+        {label}
+        <span className="required" aria-hidden="true" />
+        <div className="cal-input-row">
+          <input
+            name={name}
+            type="text"
+            placeholder="YYYY-MM-DD"
+            pattern="\d{4}-\d{2}-\d{2}"
+            required
+            value={value}
+            onChange={(e) => onChange(e.currentTarget.value)}
+          />
+          <button
+            type="button"
+            className="cal-trigger"
+            aria-label={`Open calendar for ${label}`}
+            onClick={openPicker}
+          >
+            Calendar
+          </button>
+        </div>
+      </label>
+      <dialog
+        ref={dialogRef}
+        className="cal-dialog"
+        aria-label={`${label} calendar`}
+      >
+        <div className="cal-header">
+          <select
+            aria-label="Month"
+            value={viewMonth}
+            onChange={(e) => setViewMonth(Number(e.currentTarget.value))}
+          >
+            {MONTHS.map((m, idx) => (
+              <option key={m} value={idx}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Year"
+            value={viewYear}
+            onChange={(e) => setViewYear(Number(e.currentTarget.value))}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="cal-grid">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
+            <div key={d} className="cal-weekday">
+              {d}
+            </div>
+          ))}
+          {Array.from({ length: firstDay }, (_, i) => (
+            <div key={"empty" + i} />
+          ))}
+          {Array.from({ length: daysInMonth }, (_, i) => {
+            const day = i + 1;
+            const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            const disabled = iso < minDate;
+            return (
+              <button
+                key={iso}
+                type="button"
+                disabled={disabled}
+                className={"cal-day" + (draft === iso ? " selected" : "")}
+                onClick={() => setDraft(iso)}
+              >
+                {day}
+              </button>
+            );
+          })}
+        </div>
+        <div className="row mt-4">
+          <button type="button" onClick={() => dialogRef.current?.close()}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (draft && draft >= minDate) onChange(draft);
+              dialogRef.current?.close();
+            }}
+          >
+            OK
+          </button>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
 function EventForm({
   event,
   submit,
@@ -215,64 +439,208 @@ function EventForm({
   event?: EventData;
   submit: (v: Values) => Promise<unknown>;
 }) {
+  const today = utcTodayIso();
+  const [currency, setCurrency] = useState(event?.currency || "INR");
+  const preset = BUDGET_PRESETS[currency] || BUDGET_PRESETS.USD;
+  const [minimum, setMinimum] = useState(
+    event?.minimum ?? (currency === "INR" ? "0" : "0"),
+  );
+  const [maximum, setMaximum] = useState(
+    event?.maximum ?? String(preset.max),
+  );
+  const [capacity, setCapacity] = useState(Number(event?.capacity || 12));
+  const [deadline, setDeadline] = useState(event?.deadline || "");
+  const [date, setDate] = useState(event?.date || "");
+
+  const sym = CURRENCY_SYMBOLS[currency] || currency;
+  const minNum = Math.max(0, Math.min(preset.max, Number(minimum) || 0));
+  const maxNum = Math.max(minNum, Math.min(preset.max, Number(maximum) || 0));
+  const minPct = (minNum / preset.max) * 100;
+  const maxPct = (maxNum / preset.max) * 100;
+  const capPct = ((capacity - 2) / 48) * 100;
+
+  const dateError =
+    deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline < today
+      ? "Registration deadline cannot be in the past."
+      : date &&
+          deadline &&
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(deadline) &&
+          date < deadline
+        ? "Gift exchange date must be on or after the registration deadline."
+        : "";
+
   return (
     <Form
       label={event ? "Save event" : "Create event"}
       success={event ? "Event updated" : undefined}
-      submit={submit}
+      submit={async (v) => {
+        if (dateError) throw Error(dateError);
+        if (Number(v.minimum) > Number(v.maximum))
+          throw Error("Minimum budget cannot exceed maximum budget");
+        return submit(v);
+      }}
     >
       <small>* Required fields</small>
-      <Field name="title" label="Event name" value={event?.title} max={80} />
+      <Field
+        name="title"
+        label="Event name"
+        placeholder="e.g. Winter Office Secret Santa"
+        value={event?.title}
+        max={80}
+      />
       <Field
         name="description"
         type="area"
         label="Description (optional)"
+        placeholder="Share theme, delivery details, or gift exchange notes"
         value={event?.description}
         max={600}
         optional
       />
       <div className="grid sm:grid-cols-2 gap-4">
         <Field
-          name="minimum"
-          label="Minimum budget"
-          type="number"
-          value={event?.minimum || "10"}
-          max={100000}
-        />
-        <Field
-          name="maximum"
-          label="Maximum budget"
-          type="number"
-          value={event?.maximum || "30"}
-          max={100000}
-        />
-        <Field
           name="currency"
           label="Currency"
-          choices={["USD", "EUR", "GBP", "CAD", "AUD", "INR", "NZD"]}
-          value={event?.currency || "USD"}
+          choices={["INR", "USD", "EUR", "GBP", "CAD", "AUD", "NZD"]}
+          value={currency}
+          onInput={(nextCur) => {
+            setCurrency(nextCur);
+            if (!event) {
+              const nextPreset = BUDGET_PRESETS[nextCur] || BUDGET_PRESETS.USD;
+              setMinimum("0");
+              setMaximum(String(nextPreset.max));
+            }
+          }}
         />
-        <Field
-          name="capacity"
-          label="Participant limit"
-          type="number"
-          min={2}
-          max={50}
-          value={event?.capacity || "12"}
-        />
-        <Field
+        <div>
+          <div className="range-header">
+            <label htmlFor="capacity-slider">
+              Participant limit
+              <span className="required" aria-hidden="true" />
+            </label>
+            <span className="range-badge">{capacity} participants</span>
+          </div>
+          <input
+            id="capacity-slider"
+            name="capacity"
+            type="range"
+            min={2}
+            max={50}
+            value={capacity}
+            className="single-slider"
+            style={{
+              background: `linear-gradient(to right, var(--brand-primary) ${capPct}%, var(--bg-page) ${capPct}%)`,
+            }}
+            onChange={(e) => setCapacity(Number(e.currentTarget.value))}
+          />
+        </div>
+      </div>
+
+      <div className="stack gap-2">
+        <span className="font-semibold">Budget range ({currency})</span>
+        <div className="dual-slider-box">
+          <div className="dual-track">
+            <div
+              className="dual-fill"
+              style={{ left: `${minPct}%`, width: `${Math.max(0, maxPct - minPct)}%` }}
+            />
+          </div>
+          <span className="dual-thumb-badge" style={{ left: `${minPct}%` }}>
+            {sym}
+            {minNum}
+          </span>
+          <span className="dual-thumb-badge" style={{ left: `${maxPct}%` }}>
+            {sym}
+            {maxNum}
+          </span>
+          <input
+            type="range"
+            aria-label="Minimum budget slider"
+            className="dual-range"
+            min={0}
+            max={preset.max}
+            step={preset.step}
+            value={minNum}
+            onChange={(e) => {
+              const val = Math.min(Number(e.currentTarget.value), maxNum);
+              setMinimum(String(val));
+            }}
+          />
+          <input
+            type="range"
+            aria-label="Maximum budget slider"
+            className="dual-range"
+            min={0}
+            max={preset.max}
+            step={preset.step}
+            value={maxNum}
+            onChange={(e) => {
+              const val = Math.max(Number(e.currentTarget.value), minNum);
+              setMaximum(String(val));
+            }}
+          />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <label>
+            Minimum budget
+            <span className="required" aria-hidden="true" />
+            <input
+              name="minimum"
+              type="number"
+              min={0}
+              max={100000}
+              step="0.01"
+              required
+              placeholder={`e.g. ${currency === "INR" ? "500" : "10"}`}
+              value={minimum}
+              onChange={(e) => setMinimum(e.currentTarget.value)}
+            />
+          </label>
+          <label>
+            Maximum budget
+            <span className="required" aria-hidden="true" />
+            <input
+              name="maximum"
+              type="number"
+              min={0}
+              max={100000}
+              step="0.01"
+              required
+              placeholder={`e.g. ${currency === "INR" ? "2000" : "50"}`}
+              value={maximum}
+              onChange={(e) => setMaximum(e.currentTarget.value)}
+            />
+          </label>
+        </div>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <CalendarField
           name="deadline"
           label="Registration deadline (UTC)"
-          type="date"
-          value={event?.deadline}
+          value={deadline}
+          minDate={today}
+          onChange={setDeadline}
         />
-        <Field
+        <CalendarField
           name="date"
           label="Gift exchange date"
-          type="date"
-          value={event?.date}
+          value={date}
+          minDate={
+            deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline >= today
+              ? deadline
+              : today
+          }
+          onChange={setDate}
         />
       </div>
+      {deadline && <CutoffBadge deadline={deadline} />}
+      {dateError && (
+        <span role="alert" className="error">
+          {dateError}
+        </span>
+      )}
     </Form>
   );
 }
@@ -312,8 +680,25 @@ function Info({ e }: { e: EventData }) {
     </>
   );
 }
+function extractInviteCode(raw: string) {
+  const trimmed = raw.trim();
+  if (/^[A-Za-z0-9_-]{16}$/.test(trimmed)) return trimmed;
+  try {
+    const u = new URL(trimmed, location.origin);
+    const candidate =
+      new URLSearchParams(u.hash.slice(1)).get("code") ||
+      u.searchParams.get("code") ||
+      "";
+    if (/^[A-Za-z0-9_-]{16}$/.test(candidate.trim())) return candidate.trim();
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
 export function Join() {
-  const params = new URLSearchParams(useLocation().hash.slice(1)),
+  const loc = useLocation(),
+    params = new URLSearchParams(loc.hash.slice(1) || loc.search),
     code = params.get("code"),
     go = useNavigate();
   return (
@@ -326,12 +711,19 @@ export function Join() {
           <Form
             label="View event"
             submit={async (v) => {
-              if (!/^[A-Za-z0-9_-]{16}$/.test(v.code.trim()))
-                throw Error("Enter the 16-character invitation code");
-              go("/join#code=" + v.code.trim());
+              const extracted = extractInviteCode(v.code || "");
+              if (!extracted)
+                throw Error(
+                  "Enter the 16-character invitation code or full invitation link",
+                );
+              go("/join#code=" + extracted);
             }}
           >
-            <Field name="code" label="Invitation code" />
+            <Field
+              name="code"
+              label="Invitation code"
+              placeholder="Paste 16-character code or full invitation link"
+            />
           </Form>
         )}{" "}
         {code && <button onClick={() => go("/join")}>Use another code</button>}
@@ -461,20 +853,40 @@ const fields = {
 };
 function Wishlist({
   wish,
+  currency,
+  minimum,
+  maximum,
   save,
 }: {
   wish: Wish;
+  currency: string;
+  minimum: string;
+  maximum: string;
   save: (v: Wish) => Promise<unknown>;
 }) {
   const [keys, change] = useState(wish.items.map((_, i) => i));
+  const [names, setNames] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.name || ""])),
+  );
+  const [prices, setPrices] = useState<Record<number, string>>(() =>
+    Object.fromEntries(wish.items.map((it, i) => [i, it.price || ""])),
+  );
+  const [addWarning, setAddWarning] = useState("");
+  const sym = CURRENCY_SYMBOLS[currency] || currency;
+  const minBudget = Number(minimum);
+  const maxBudget = Number(maximum);
+  const hasBlankRow = keys.some((i) => !(names[i] ?? "").trim());
+
   return (
     <details className="panel">
       <summary>My wishlist</summary>
       <Form
         label="Save wishlist"
         success="Wishlist saved"
-        submit={(v) =>
-          save({
+        submit={(v) => {
+          if (keys.some((i) => !(v["name" + i] || "").trim()))
+            throw Error("Each gift idea needs a gift name.");
+          return save({
             details: Object.fromEntries(
               Object.keys(fields).map((k) => [k, v[k]]),
             ),
@@ -482,51 +894,105 @@ function Wishlist({
               Object.fromEntries(
                 ["name", "description", "url", "price", "category"].map((k) => [
                   k,
-                  v[k + i],
+                  (v[k + i] || "").trim(),
                 ]),
               ),
             ),
-          })
-        }
+          });
+        }}
       >
         <p>Only you and your assigned giver can see these ideas.</p>
-        {keys.map((i) => (
-          <article key={i} className="stack">
-            {[
-              "Gift name",
-              "Description",
-              "Product URL",
-              "Estimated price",
-              "Category",
-            ].map((label, j) => {
-              const k = ["name", "description", "url", "price", "category"][j];
-              return (
-                <Field
-                  key={k}
-                  name={k + i}
-                  label={label}
-                  optional={!!j}
-                  type={j === 2 ? "url" : j === 3 ? "number" : "text"}
-                  max={j === 3 ? 100000 : j === 2 ? 300 : 120}
-                  value={wish.items[i]?.[k]}
-                />
-              );
-            })}
-            <small>Use an HTTPS product link without sign-in details.</small>
-            <button
-              type="button"
-              onClick={() => change(keys.filter((x) => x !== i))}
-            >
-              Remove idea
-            </button>
-          </article>
-        ))}
+        {keys.map((i) => {
+          const rawPrice = prices[i] ?? "";
+          const numPrice = Number(rawPrice);
+          const showBudgetPill =
+            rawPrice.trim() !== "" && !Number.isNaN(numPrice);
+          const inBudget =
+            showBudgetPill && numPrice >= minBudget && numPrice <= maxBudget;
+          return (
+            <article key={i} className="stack">
+              {[
+                "Gift name",
+                "Description",
+                "Product URL",
+                `Estimated price (${sym})`,
+                "Category",
+              ].map((label, j) => {
+                const k = ["name", "description", "url", "price", "category"][j];
+                return (
+                  <Field
+                    key={k}
+                    name={k + i}
+                    label={label}
+                    optional={!!j}
+                    type={j === 2 ? "url" : j === 3 ? "number" : "text"}
+                    max={j === 3 ? 100000 : j === 2 ? 300 : 120}
+                    placeholder={
+                      j === 0
+                        ? "e.g. Ceramic pour-over kettle"
+                        : j === 2
+                          ? "https://..."
+                          : undefined
+                    }
+                    value={wish.items[i]?.[k]}
+                    onInput={
+                      j === 0
+                        ? (val) => {
+                            setNames((prev) => ({ ...prev, [i]: val }));
+                            if (val.trim()) setAddWarning("");
+                          }
+                        : j === 3
+                          ? (val) =>
+                              setPrices((prev) => ({ ...prev, [i]: val }))
+                          : undefined
+                    }
+                  />
+                );
+              })}
+              {showBudgetPill && (
+                <span
+                  className={inBudget ? "pill pill-success" : "pill pill-warning"}
+                >
+                  {inBudget
+                    ? `Fits budget (${sym}${minimum}–${sym}${maximum})`
+                    : `Outside budget (${sym}${minimum}–${sym}${maximum})`}
+                </span>
+              )}
+              <small>Use an HTTPS product link without sign-in details.</small>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddWarning("");
+                  change(keys.filter((x) => x !== i));
+                }}
+              >
+                Remove idea
+              </button>
+            </article>
+          );
+        })}
+        {addWarning && (
+          <span role="alert" className="error">
+            {addWarning}
+          </span>
+        )}
         {keys.length < 6 && (
           <button
             type="button"
-            onClick={() =>
-              change([...keys, Math.max(wish.items.length, ...keys) + 1])
-            }
+            aria-disabled={hasBlankRow}
+            onClick={() => {
+              if (hasBlankRow) {
+                setAddWarning(
+                  "Enter a gift name for the current idea before adding another.",
+                );
+                return;
+              }
+              setAddWarning("");
+              const nextKey = Math.max(wish.items.length, ...keys, -1) + 1;
+              setNames((prev) => ({ ...prev, [nextKey]: "" }));
+              setPrices((prev) => ({ ...prev, [nextKey]: "" }));
+              change([...keys, nextKey]);
+            }}
           >
             + Add gift idea
           </button>
@@ -693,7 +1159,13 @@ export function Exchange() {
         </details>
       )}
       {!done && (
-        <Wishlist wish={e.wish} save={(v) => act("/my-wishlist", "PUT", v)} />
+        <Wishlist
+          wish={e.wish}
+          currency={e.currency}
+          minimum={e.minimum}
+          maximum={e.maximum}
+          save={(v) => act("/my-wishlist", "PUT", v)}
+        />
       )}
       {e.admin && (
         <>

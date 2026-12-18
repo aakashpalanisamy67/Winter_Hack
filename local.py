@@ -51,13 +51,21 @@ class SQLite:
                     )
 
 
+EMAIL_RE = re.compile(
+    r"^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$"
+)
+
+
 def account_auth(db, path, v):
-    email = v["email"].lower()
+    email = v["email"].strip().lower()
     require(
-        len(email) <= 254
-        and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
-        and 12 <= len(v["password"]) <= 128,
-        "Use a valid email and 12–128 character password",
+        len(email) <= 254 and bool(EMAIL_RE.fullmatch(email)),
+        "Use a valid email address",
+    )
+    require(
+        isinstance(v.get("password"), str) and bool(v["password"]),
+        "Enter a password",
     )
     account = db.get("account", email)
     salt = account["salt"] if account else uid()

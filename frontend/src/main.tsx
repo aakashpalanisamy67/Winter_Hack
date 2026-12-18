@@ -15,13 +15,102 @@ import { Brand, Home } from "./Home";
 import { auth, authenticated, logout, local } from "./service";
 import { Form, Field, Dashboard, Create, Join, Exchange } from "./events";
 
-function Login({ done }: { done: () => void }) {
+const STRICT_EMAIL =
+  /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+function PasswordInput({
+  name,
+  label,
+  autoComplete,
+  placeholder,
+  value,
+  onInput,
+}: {
+  name: string;
+  label: string;
+  autoComplete: string;
+  placeholder: string;
+  value?: string;
+  onInput?: (v: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <label>
+      {label}
+      <span className="required" aria-hidden="true" />
+      <div className="pw-wrap">
+        <input
+          name={name}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          required
+          value={value}
+          onChange={onInput ? (e) => onInput(e.currentTarget.value) : undefined}
+        />
+        <button
+          type="button"
+          className="pw-toggle"
+          aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
+          aria-pressed={visible}
+          onClick={() => setVisible((v) => !v)}
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+    </label>
+  );
+}
+
+function Login({
+  done,
+  inviteCode,
+}: {
+  done: () => void;
+  inviteCode?: string | null;
+}) {
   const [mode, set] = useState("Sign in"),
     [email, save] = useState(""),
+    [displayName, setDisplayName] = useState(""),
+    [pw, setPw] = useState(""),
+    [confirmPw, setConfirmPw] = useState(""),
     [notice, inform] = useState("");
+  const mismatch = mode === "Register" && confirmPw.length > 0 && pw !== confirmPw;
   return (
     <section className="panel max-w-md mx-auto">
-      <h2>{mode}</h2>
+      {inviteCode && (
+        <div className="invite-banner" role="status">
+          You have an invitation waiting. Sign in or create an account to preview
+          the event and confirm your participation.
+        </div>
+      )}
+      {(mode === "Sign in" || mode === "Register") && (
+        <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "Sign in"}
+            onClick={() => {
+              inform("");
+              set("Sign in");
+            }}
+          >
+            Sign in
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "Register"}
+            onClick={() => {
+              inform("");
+              set("Register");
+            }}
+          >
+            Create an account
+          </button>
+        </div>
+      )}
+      <h2>{mode === "Register" ? "Create an account" : mode}</h2>
       {local && (
         <small>
           Local development · Use a test email and a unique test password.
@@ -32,8 +121,13 @@ function Login({ done }: { done: () => void }) {
         key={mode}
         label={mode}
         submit={async (v) => {
-          save(v.email);
-          const next = await auth(mode, v);
+          const cleanEmail = (v.email || "").trim();
+          if (cleanEmail.length > 254 || !STRICT_EMAIL.test(cleanEmail))
+            throw Error("Use a valid email address");
+          if (mode === "Register" && pw !== confirmPw)
+            throw Error("Passwords do not match");
+          save(cleanEmail);
+          const next = await auth(mode, { ...v, email: cleanEmail });
           if (next === "Done") done();
           else {
             inform(
@@ -49,9 +143,21 @@ function Login({ done }: { done: () => void }) {
           }
         }}
       >
+        {mode === "Register" && (
+          <Field
+            name="name"
+            label="Display name"
+            placeholder="How your group sees you"
+            value={displayName}
+            autoComplete="name"
+            max={40}
+            onInput={setDisplayName}
+          />
+        )}
         <Field
           name="email"
           label="Email"
+          placeholder="you@example.com"
           value={email}
           autoComplete="username"
           type="email"
@@ -63,39 +169,55 @@ function Login({ done }: { done: () => void }) {
             autoComplete="one-time-code"
             name="code"
             label="Code from your email"
+            placeholder="Enter confirmation code"
           />
         )}
         {!["Reset password", "Verify email", "Resend"].includes(mode) && (
           <>
-            <Field
+            <PasswordInput
               name="password"
+              label="Password"
               autoComplete={
                 mode === "Sign in" ? "current-password" : "new-password"
               }
-              type="password"
-              label="Password"
-              max={128}
-              minLength={mode === "Sign in" ? undefined : 12}
+              placeholder={
+                mode === "Sign in" ? "Enter your password" : "Choose a password"
+              }
+              value={pw}
+              onInput={setPw}
             />
-            {mode !== "Sign in" && (
-              <small>
-                {local
-                  ? "Use 12–128 characters."
-                  : "Use 12–128 characters with upper and lowercase letters, a number and a symbol."}
-              </small>
+            {mode === "Register" && (
+              <>
+                <PasswordInput
+                  name="confirmPassword"
+                  label="Confirm password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter your password"
+                  value={confirmPw}
+                  onInput={setConfirmPw}
+                />
+                {mismatch && (
+                  <span role="alert" className="error">
+                    Passwords do not match
+                  </span>
+                )}
+                {!local && (
+                  <small>
+                    Cloud accounts require upper and lowercase letters, a number,
+                    and a symbol.
+                  </small>
+                )}
+              </>
             )}
           </>
         )}
       </Form>
       {mode === "Sign in" ? (
-        <>
-          <button onClick={() => set("Register")}>Create an account</button>
-          {!local && (
-            <button onClick={() => set("Reset password")}>
-              Forgot password?
-            </button>
-          )}
-        </>
+        !local && (
+          <button onClick={() => set("Reset password")}>
+            Forgot password?
+          </button>
+        )
       ) : (
         <button
           onClick={() => {
@@ -130,8 +252,22 @@ function Login({ done }: { done: () => void }) {
 export function App() {
   const [signed, set] = useState<boolean>(),
     [error, fail] = useState(""),
+    [pendingInvite, setPendingInvite] = useState<string | null>(null),
     loc = useLocation(),
     go = useNavigate();
+  const routeInvite =
+    loc.pathname === "/join"
+      ? new URLSearchParams(loc.hash.slice(1)).get("code") ||
+        new URLSearchParams(loc.search).get("code")
+      : null;
+  const activeInvite = routeInvite || pendingInvite;
+  useEffect(() => {
+    if (routeInvite) setPendingInvite(routeInvite);
+    if (loc.pathname === "/join" && !loc.hash && loc.search) {
+      const qCode = new URLSearchParams(loc.search).get("code");
+      if (qCode) go("/join#code=" + encodeURIComponent(qCode), { replace: true });
+    }
+  }, [loc.pathname, loc.search, loc.hash, routeInvite, go]);
   const [seconds, show] = useState<number | null>(null);
   const manager = useRef<ReturnType<typeof monitor> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -191,12 +327,14 @@ export function App() {
               <button onClick={signOut}>Sign out</button>
             </>
           ) : (
-            <>
-              <Link to="/login">Sign In</Link>
-              <Link className="btn dark" to="/create">
-                Get Started
-              </Link>
-            </>
+            loc.pathname === "/" && (
+              <>
+                <Link to="/login">Sign In</Link>
+                <Link className="btn dark" to="/create">
+                  Get Started
+                </Link>
+              </>
+            )
           )}
         </div>
       </header>
@@ -213,10 +351,17 @@ export function App() {
             <p>Loading…</p>
           ) : !signed ? (
             <Login
+              inviteCode={activeInvite}
               done={() => {
                 fail("");
                 set(true);
-                if (loc.pathname === "/login") go("/dashboard");
+                if (activeInvite && loc.pathname !== "/join") {
+                  const target = "/join#code=" + encodeURIComponent(activeInvite);
+                  setPendingInvite(null);
+                  go(target, { replace: true });
+                } else if (loc.pathname === "/login") {
+                  go("/dashboard");
+                }
               }}
             />
           ) : (

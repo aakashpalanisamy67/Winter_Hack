@@ -21,7 +21,7 @@ it("navigation protects creation and supports registration", async () => {
   fireEvent.click(await screen.findByText("Create an account"));
   expect(screen.getByText("Register", { selector: "button" })).toBeTruthy();
 });
-it("validates required fields and capacity", () => {
+it("validates required fields, capacity slider, and INR defaults", () => {
   render(
     <MemoryRouter>
       <Create />
@@ -31,8 +31,40 @@ it("validates required fields and capacity", () => {
     (screen.getByLabelText("Event name") as HTMLInputElement).checkValidity(),
   ).toBe(false);
   const input = screen.getByLabelText("Participant limit") as HTMLInputElement;
-  fireEvent.change(input, { target: { value: "51" } });
-  expect(input.checkValidity()).toBe(false);
+  expect(input.type).toBe("range");
+  expect(input.min).toBe("2");
+  expect(input.max).toBe("50");
+  fireEvent.change(input, { target: { value: "20" } });
+  expect(screen.getByText("20 participants")).toBeTruthy();
+  expect((screen.getByLabelText("Currency") as HTMLSelectElement).value).toBe(
+    "INR",
+  );
+  expect((screen.getByLabelText("Maximum budget") as HTMLInputElement).value).toBe(
+    "5000",
+  );
+});
+
+it("supports display name, confirm password, password toggles, and invite banner on auth", async () => {
+  vi.stubGlobal("scrollTo", vi.fn());
+  render(
+    <MemoryRouter initialEntries={["/join#code=abcdefghijklmnop"]}>
+      <App />
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByText(/You have an invitation waiting/i),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Create an account" }));
+  expect(screen.getByLabelText("Display name")).toBeTruthy();
+  const pw = screen.getByLabelText("Password") as HTMLInputElement;
+  const confirm = screen.getByLabelText("Confirm password") as HTMLInputElement;
+  expect(pw.hasAttribute("minLength")).toBe(false);
+  expect(pw.hasAttribute("maxLength")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(pw.type).toBe("text");
+  fireEvent.change(pw, { target: { value: "abc" } });
+  fireEvent.change(confirm, { target: { value: "xyz" } });
+  expect(screen.getByText("Passwords do not match")).toBeTruthy();
 });
 it("passes session and reports conflicts", async () => {
   sessionStorage.setItem("session", "example");
