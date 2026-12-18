@@ -8,7 +8,7 @@ Reviewed 18 December 2026. This document covers the design review of the React a
 
 ## 1. Authentication, privacy and scale
 
-Evidence from [session manager](../src/sessionTimeout.ts), [API client](../src/service.ts), [Lambda](../backend/app.py), [storage](../backend/store.py) and [AWS template](../template.yaml).
+Evidence from [session manager](../frontend/src/sessionTimeout.ts), [API client](../frontend/src/service.ts), [Lambda](../backend/app.py), [storage](../backend/store.py) and [AWS template](../template.yaml).
 
 | Priority | Flaw and user impact | Proposed solution | How to verify |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Evidence from [session manager](../src/sessionTimeout.ts), [API client](../src/s
 
 ## 2. Dashboard and navigation
 
-Evidence from [dashboard and event components](../src/events.tsx) and [navigation](../src/main.tsx).
+Evidence from [dashboard and event components](../frontend/src/events.tsx) and [navigation](../frontend/src/main.tsx).
 
 | Priority | Flaw and user impact | Proposed solution |
 |---|---|---|
@@ -41,7 +41,7 @@ Evidence from [dashboard and event components](../src/events.tsx) and [navigatio
 
 ## 3. Event creation and mobile layout
 
-Evidence from [event form](../src/events.tsx) and [server validation](../backend/domain.py).
+Evidence from [event form](../frontend/src/events.tsx) and [server validation](../backend/domain.py).
 
 | Priority | Flaw and user impact | Proposed solution |
 |---|---|---|
@@ -91,7 +91,7 @@ Evidence from [event form](../src/events.tsx) and [server validation](../backend
 
 ## 7. Visual design and accessibility
 
-Evidence from [homepage](../src/Home.tsx), [sign-in view](../src/main.tsx) and [styles](../src/style.css).
+Evidence from [homepage](../frontend/src/Home.tsx), [sign-in view](../frontend/src/main.tsx) and [styles](../frontend/src/style.css).
 
 | Priority | Flaw and user impact | Proposed solution |
 |---|---|---|

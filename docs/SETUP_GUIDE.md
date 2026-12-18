@@ -1,16 +1,16 @@
 # Local setup
 
-Use Node 24, npm and Python 3.12. Run commands from the directory containing package.json. The local runtime uses Python's standard library. Test dependencies are separate.
+Use Node 24, npm and Python 3.12. Run commands from the repository root containing local.py. The local runtime uses Python's standard library. Test dependencies are separate.
 
 ```sh
-npm ci
+npm --prefix frontend ci
 python local.py
 ```
 
 In another terminal in the same directory run
 
 ```sh
-npm run dev
+npm --prefix frontend run dev
 ```
 
 Visit http://localhost:5173 and choose Create an Event → Create an account. Use a disposable email and unique test password of 12–128 characters. Set a public display name through My events → My profile. Use another browser context for each participant. The default local server binds 127.0.0.1:8787. Vite proxies /api. Keep both private. Stop each with Ctrl+C. The local database survives restarts.
@@ -25,8 +25,8 @@ python -m venv .venv
 python -m pip install "pip>=26.2,<27"
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
-npm test
-npm run build
+npm --prefix frontend test
+npm --prefix frontend run build
 cfn-lint template.yaml
 python tests/browser.py
 ```

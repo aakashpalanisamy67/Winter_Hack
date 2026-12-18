@@ -4,18 +4,19 @@
 
 [Independent audit](docs/PROJECT_ANALYSIS.md) · [Delivery status and demo checklist](docs/PROJECT_OVERVIEW.md) · [Local setup](docs/SETUP_GUIDE.md) · [AWS staging](docs/DEPLOYMENT_GUIDE.md) · [Test record](docs/TESTING_DOCUMENTATION.md)
 
-Start with Node 24 and Python 3.12. Run npm ci, then python local.py. In another terminal run npm run dev and visit http://localhost:5173. Local authentication uses disposable accounts. AWS deployment has not been performed.
+Start with Node 24 and Python 3.12. Run npm --prefix frontend ci, then python local.py. In another terminal run npm --prefix frontend run dev and visit http://localhost:5173. Local authentication uses disposable accounts. AWS deployment has not been performed.
 
 ## Source map
 
 ```text
 sorted/
-  src/
+  frontend/src/
     main.tsx                 routing, session and authentication
     Home.tsx, Present.tsx    landing and licensed photograph
     events.tsx               forms, profiles, dashboards and exchange views
     service.ts, style.css    Cognito, HTTP and presentation
-  public/                    self-hosted WebP sizes and notices
+  frontend/public/                    self-hosted WebP sizes and notices
+  frontend/tests/            React and session tests
   backend/
     app.py                   Lambda entry and request errors
     domain.py                validation, projections and event actions
@@ -24,14 +25,14 @@ sorted/
   local.py                   loopback HTTP and SQLite development runtime
   tests/
     qa_browser.py, qa_forms.py, qa_resilience.py, qa_functions.py, test_http_qa.py
-    frontend.test.tsx, auth.test.ts
     test_service.py, test_matching_audit.py, test_infrastructure.py
     browser.py, hosting.py, verify_aws.py
   .github/workflows/checks.yml
   template.yaml, amplify.yml, customHttp.yml, amplify-rewrites.json
-  scripts/validate-cloud.mjs
-  index.html, vite.config.js, tsconfig.json
-  package.json, package-lock.json, pytest.ini, requirements-dev.txt
+  frontend/scripts/validate-cloud.mjs
+  frontend/                  index.html, vite.config.js, tsconfig.json
+  frontend/                  package.json, package-lock.json
+  pytest.ini, requirements-dev.txt
   docs/                      architecture, workflow and delivery guides
 ```
 

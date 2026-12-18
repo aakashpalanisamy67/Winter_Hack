@@ -75,13 +75,11 @@ def test_gateway_and_cognito():
 
 
 def test_amplify_inputs():
-    doc = yaml.safe_load(Path("amplify.yml").read_text())
-    assert doc["appRoot"] == "frontend"
-    build = doc["frontend"]
-    assert build["artifacts"]["baseDirectory"] == "dist"
+    build = yaml.safe_load(Path("amplify.yml").read_text())["frontend"]
+    assert build["artifacts"]["baseDirectory"] == "frontend/dist"
     assert build["phases"]["build"]["commands"] == [
-        "node scripts/validate-cloud.mjs",
-        "npm run build",
+        "node frontend/scripts/validate-cloud.mjs",
+        "npm --prefix frontend run build",
     ]
     env = {
         "VITE_POOL": "us-east-1_ABC",
