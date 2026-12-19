@@ -825,14 +825,16 @@ export function Dashboard() {
           {events.filter((e) => e.status !== "Complete").length} active ·{" "}
           {events.filter((e) => e.admin).length} organized
         </strong>
-        <div className="flex flex-wrap gap-3">
-          <Link className="btn" to="/create">
-            Create an Event
-          </Link>
-          <Link className="btn outline" to="/join">
-            Join an Event
-          </Link>
-        </div>
+        {events.length > 0 && (
+          <div className="flex flex-wrap gap-3 dashboard-header-actions">
+            <Link className="btn" to="/create">
+              Create an Event
+            </Link>
+            <Link className="btn outline" to="/join">
+              Join an Event
+            </Link>
+          </div>
+        )}
       </div>
       {events.length > 0 ? (
         <div className="grid sm:grid-cols-2 gap-4 mb-6">

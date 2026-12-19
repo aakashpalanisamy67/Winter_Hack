@@ -332,6 +332,8 @@ it("renders dashboard progress, contextual actions, and festive empty state", as
   );
   expect(await screen.findByText("4 / 10 joined")).toBeTruthy();
   expect(screen.getByText("Draw names")).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "Create an Event" })).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Join an Event" })).toBeTruthy();
   expect(screen.queryByText(/My profile/i)).toBeNull();
   unmount();
 
@@ -342,7 +344,9 @@ it("renders dashboard progress, contextual actions, and festive empty state", as
     </MemoryRouter>,
   );
   expect(await screen.findByText("No gift exchanges yet")).toBeTruthy();
-  expect(screen.getByText("Enter Invite Code")).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "Create an Event" })).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Enter Invite Code" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Join an Event" })).toBeNull();
 });
 
 it("renders stage stepper, local QR, WhatsApp share link, Santa preview, and reveal privacy blur", async () => {

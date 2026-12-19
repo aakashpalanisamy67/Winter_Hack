@@ -1331,6 +1331,30 @@ main [role="alert"] {
   justify-content: space-between;
 }
 
+[data-theme="red"] .dashboard-header-actions .btn:not(.outline) {
+  background: #ffffff;
+  color: #cc2529;
+  border-color: #ffffff;
+}
+
+[data-theme="red"] .dashboard-header-actions .btn:not(.outline):hover {
+  background: #fbf8f2;
+  color: #a81d20;
+  border-color: #fbf8f2;
+}
+
+[data-theme="red"] .dashboard-header-actions .btn.outline {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="red"] .dashboard-header-actions .btn.outline:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
 .progress-wrap {
   display: grid;
   gap: 6px;
