@@ -15,6 +15,6 @@ backend/app.py validates authorizer context including token purpose, verified em
 
 ## Development boundary
 
-Vite proxies /api to a loopback Python process. SQLite and opaque local sessions replace the cloud transports. The domain service stays the same. This mode is development-only and needs all three VITE cloud variables unset. SAM packages backend/ alone. Offline tests validate the transformed design and exercise emulated storage. The production stack has not been deployed.
+Vite proxies /api to a loopback Python process. DynamoDB Local and opaque local sessions replace the cloud transports. The domain service stays the same. This mode is development-only and needs all three VITE cloud variables unset. SAM packages backend/ alone. Offline tests validate the transformed design and exercise emulated storage. The production stack has not been deployed.
 
 Preview requests carry codes in a JSON body. Dashboard pages use ordered membership keys. Profile revisions are independent of event revisions. The production bundle narrows outbound connections to the app, stack API and regional Cognito service. See [wire contract](API_DOCUMENTATION.md) and [privacy review](DATA_PRIVACY_AUDIT.md).

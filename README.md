@@ -4,7 +4,7 @@
 
 [Independent audit](docs/PROJECT_ANALYSIS.md) · [Delivery status and demo checklist](docs/PROJECT_OVERVIEW.md) · [Local setup](docs/SETUP_GUIDE.md) · [AWS staging](docs/DEPLOYMENT_GUIDE.md) · [Test record](docs/TESTING_DOCUMENTATION.md)
 
-Start with Node 24 and Python 3.12. Run npm --prefix frontend ci, then python local.py. In another terminal run npm --prefix frontend run dev and visit http://localhost:5173. Local authentication uses disposable accounts. AWS deployment has not been performed.
+Start with Node 24 and Python 3.12. Follow [DynamoDB Local setup](docs/SETUP_GUIDE.md) first. Run npm --prefix frontend ci, then python local.py in the activated Python environment. In another terminal run npm --prefix frontend run dev and visit http://localhost:5173. Local authentication uses disposable accounts. AWS deployment has not been performed.
 
 ## Source map
 
@@ -22,7 +22,7 @@ sorted/
     domain.py                validation, projections and event actions
     matching.py              draw and recovery
     store.py                 DynamoDB adapter
-  local.py                   loopback HTTP and SQLite development runtime
+  local.py                   loopback HTTP and DynamoDB Local development runtime
   tests/
     qa_browser.py, qa_forms.py, qa_resilience.py, qa_functions.py, test_http_qa.py
     test_service.py, test_matching_audit.py, test_infrastructure.py

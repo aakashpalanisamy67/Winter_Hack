@@ -268,7 +268,7 @@ def handle(db, user, email, method, path, v):
                     code=e["code"],
                     manuallyClosed=e["status"] == "Closed",
                     owner=user,
-                    people=[{"id": k, "name": n} for k, n in names.items()],
+                    people=[{"id": k, "name": names[k]} for k in members],
                     rules=[
                         {"id": k, "label": names[a] + " ↛ " + names[b]}
                         for k, (a, b) in rules.items()

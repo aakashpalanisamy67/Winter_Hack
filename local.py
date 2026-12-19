@@ -1,54 +1,23 @@
 """Development server only. Excluded from Lambda."""
 
-import sys, json, sqlite3, hashlib, secrets, re, os
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from getpass import getpass
+import ssl
+import hmac
+import smtplib
+from email.message import EmailMessage
+from threading import Lock
+import sys, json, hashlib, secrets, re, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, "backend")
-from app import dispatch
-from store import conflict
+from app import dispatch, clock
+from store import Dynamo
+from create_table import local_client, ensure_table
+from botocore.exceptions import BotoCoreError, ClientError
 from domain import Error, require, uid
-
-
-class SQLite:
-    def __init__(self, path="sorted.sqlite"):
-        self.conn = sqlite3.connect(path)
-        self.conn.execute(
-            "CREATE TABLE IF NOT EXISTS records(p TEXT,s TEXT,body TEXT,PRIMARY KEY(p,s))"
-        )
-
-    def get(self, p, s):
-        row = self.conn.execute(
-            "SELECT body FROM records WHERE p=? AND s=?", (p, s)
-        ).fetchone()
-        return json.loads(row[0]) if row else None
-
-    def list(self, p, prefix, after=None, limit=None):
-        return [
-            json.loads(r[0])
-            for r in self.conn.execute(
-                "SELECT body FROM records WHERE p=? AND s LIKE ? AND s > ? ORDER BY s LIMIT ?",
-                (p, prefix + "%", after or "", limit if limit is not None else -1),
-            )
-        ]
-
-    def names(self, members):
-        return {k: self.get("U" + k, "P")["name"] for k in members}
-
-    def commit(self, changes):
-        with self.conn:
-            self.conn.execute("BEGIN IMMEDIATE")
-            for p, s, v, *expected in changes:
-                if expected:
-                    old = self.get(p, s)
-                    if (old.get("revision", 1) if old else 0) != expected[0]:
-                        conflict()
-                if v is None:
-                    self.conn.execute("DELETE FROM records WHERE p=? AND s=?", (p, s))
-                else:
-                    self.conn.execute(
-                        "INSERT OR REPLACE INTO records VALUES(?,?,?)",
-                        (p, s, json.dumps(v)),
-                    )
 
 
 EMAIL_RE = re.compile(
@@ -69,9 +38,7 @@ def account_auth(db, path, v):
     )
     account = db.get("account", email)
     salt = account["salt"] if account else uid()
-    digest = hashlib.scrypt(
-        v["password"].encode(), salt=salt.encode(), n=16384, r=8, p=1
-    ).hex()
+    digest = password_digest(v["password"], salt)
     if path == "/register":
         require(not account, "Email already registered")
         account = {"salt": salt, "digest": digest, "id": uid(), "email": email}
@@ -81,7 +48,124 @@ def account_auth(db, path, v):
         "Invalid credentials",
         401,
     )
-    return account["id"], email
+    return account["id"], email, account.get("passwordVersion", 0)
+
+
+def password_digest(password, salt):
+    return hashlib.scrypt(
+        password.encode(), salt=salt.encode(), n=16384, r=8, p=1
+    ).hex()
+
+
+# Local development only. Restarting the API invalidates outstanding codes.
+RESET_KEY = secrets.token_bytes(32)
+RESET_LOCK = Lock()
+BAD_CODE = "Invalid or expired code. Request a new code if needed."
+
+
+def code_digest(email, code):
+    return hmac.digest(RESET_KEY, f"{email}:{code}".encode(), "sha256").hex()
+
+
+MAILER = ThreadPoolExecutor(max_workers=2, thread_name_prefix="reset-mail")
+
+
+def mail_config():
+    username = os.getenv("SMTP_USERNAME", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "")
+    sender = os.getenv("SMTP_FROM", username).strip()
+    host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    port = os.getenv("SMTP_PORT", "465")
+    require(host and username and password and port in {"465", "587"}
+            and EMAIL_RE.fullmatch(sender.lower()),
+            "Password recovery is unavailable. Configure email on the local API.", 503)
+    return host, int(port), username, password, sender
+
+
+@contextmanager
+def mail_connection():
+    host, port, username, password, sender = mail_config()
+    tls = ssl.create_default_context()
+    options = dict(local_hostname="localhost", timeout=12)
+    connection = (smtplib.SMTP_SSL(host, port, context=tls, **options)
+                  if port == 465 else smtplib.SMTP(host, port, **options))
+    with connection as smtp:
+        if port == 587:
+            smtp.starttls(context=tls)
+        smtp.login(username, password)
+        yield smtp, sender
+
+
+def deliver_code(email, code):
+    message = EmailMessage()
+    message["To"] = email
+    message["Subject"] = "Reset your Secret Santa password"
+    message.set_content(
+        f"Your reset code is {code}. It expires in 10 minutes. "
+        "If you did not request this, ignore this message."
+    )
+    try:
+        with mail_connection() as (smtp, sender):
+            message["From"] = sender
+            smtp.send_message(message, from_addr=sender, to_addrs=[email])
+    except (OSError, smtplib.SMTPException, ValueError, Error) as exc:
+        # Provider diagnostics can contain recipient addresses or credentials.
+        print("Reset email delivery failed", type(exc).__name__, flush=True)
+
+
+def enqueue_code(email, code):
+    # Do not expose SMTP latency to the requester or hold the reset lock during I/O.
+    MAILER.submit(deliver_code, email, code)
+
+
+def recover(db, path, values):
+    requesting = path == "/auth/forgot-password"
+    fields = {"email"} if requesting else {"email", "code", "password"}
+    require(isinstance(values, dict) and set(values) == fields
+            and all(isinstance(v, str) for v in values.values()))
+    email = values["email"].strip().lower()
+    require(len(email) <= 254 and EMAIL_RE.fullmatch(email), "Use a valid email address")
+    if requesting:
+        mail_config()
+    else:
+        require(12 <= len(values["password"]) <= 128, "Use 12 to 128 characters.")
+        require(re.fullmatch("[0-9]{6}", values["code"]), BAD_CODE)
+
+    # Serialize attempts locally. Revision checks protect against other writers.
+    with RESET_LOCK:
+        account = db.get("account", email)
+        now = clock()
+        revision = account.get("revision", 1) if account else 0
+        challenge = (account or {}).get("reset", {})
+        if requesting:
+            if not account or now < challenge.get("resend", 0):
+                return
+            code = f"{secrets.randbelow(1000000):06d}"
+            account["reset"] = dict(digest=code_digest(email, code), attempts=5,
+                                    expires=now+600000, resend=now+60000)
+            account["revision"] = revision + 1
+            db.commit([("account", email, account, revision)])
+            enqueue_code(email, code)
+            return
+
+        require(challenge.get("expires", 0) > now and challenge["attempts"] > 0, BAD_CODE)
+        valid = secrets.compare_digest(challenge["digest"], code_digest(email, values["code"]))
+        account["revision"] = revision + 1
+        if valid:
+            salt = uid()
+            account.update(salt=salt, digest=password_digest(values["password"], salt),
+                           passwordVersion=account.get("passwordVersion", 0)+1)
+            del account["reset"]
+        else:
+            challenge["attempts"] -= 1
+        db.commit([("account", email, account, revision)])
+        require(valid, BAD_CODE)
+
+
+def open_db():
+    db = Dynamo(local_client(), os.getenv("TABLE", "Records"))
+    ensure_table(db.client, db.table)
+    return db
 
 
 class Server(BaseHTTPRequestHandler):
@@ -89,7 +173,7 @@ class Server(BaseHTTPRequestHandler):
         pass
 
     def serve(self):
-        db = SQLite(os.environ.get("SORTED_DB", "sorted.sqlite"))
+        db = self.server.db
         issued = None
         try:
             n = int(self.headers.get("Content-Length", "0"))
@@ -103,20 +187,19 @@ class Server(BaseHTTPRequestHandler):
                 os.getenv("SITE", "http://localhost:5173"),
                 lambda path, v: account_auth(db, path, v),
                 False,
+                recovery=recover,
             )
         except Error as ex:
             status, data = ex.status, {"error": str(ex)}
         except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
             status, data = 400, {"error": "Invalid request"}
-        except sqlite3.Error:
+        except (BotoCoreError, ClientError):
             status, data = (
                 503,
                 {
                     "error": "Local storage unavailable. Check your changes before retrying."
                 },
             )
-        finally:
-            db.conn.close()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
@@ -129,6 +212,27 @@ class Server(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--gmail", action="store_true", help="Prompt for Gmail SMTP credentials")
+    args = parser.parse_args()
+    if args.gmail:
+        address = input("Gmail sender address: ").strip()
+        os.environ.update(SMTP_HOST="smtp.gmail.com", SMTP_PORT="465",
+                          SMTP_FROM=address, SMTP_USERNAME=address,
+                          SMTP_PASSWORD=getpass("Gmail app password: ").replace(" ", ""))
+    if args.gmail or os.getenv("SMTP_USERNAME"):
+        try:
+            with mail_connection():
+                print("SMTP authentication succeeded.")
+        except (OSError, smtplib.SMTPException, ValueError, Error) as exc:
+            raise SystemExit(f"Check SMTP settings ({type(exc).__name__}).") from None
+    else:
+        print("Email recovery disabled. Start with --gmail or configure SMTP.")
+    server = ThreadingHTTPServer(
         ("127.0.0.1", int(os.getenv("SORTED_PORT", "8787"))), Server
-    ).serve_forever()
+    )
+    try:
+        server.db = open_db()
+    except (BotoCoreError, ClientError) as exc:
+        raise SystemExit(f"DynamoDB Local unavailable ({type(exc).__name__}). Start it first.") from None
+    server.serve_forever()

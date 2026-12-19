@@ -1,13 +1,15 @@
-"""Full loopback QA. Use a separate SORTED_DB, never a production site."""
+"""Full loopback QA. Use a separate TABLE, never a production site."""
 
-import json, os, sqlite3, secrets
+import json, os, sys, secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 site = os.environ["SITE"]
 assert urlsplit(site).hostname in ("localhost", "127.0.0.1")
-db_path = Path(os.environ["SORTED_DB"]).resolve()
+sys.path.insert(0, str(Path.cwd()))
+from local import open_db
+assert os.environ["TABLE"].startswith("qa_")
 out = Path(os.getenv("QA_OUTPUT", "qa-output"))
 out.mkdir(exist_ok=True, parents=True)
 sizes = [
@@ -104,10 +106,7 @@ def confirm(p, label):
 
 
 def event():
-    row = db.execute(
-        "select body from records where p=? and s='D'", ("E" + eid,)
-    ).fetchone()
-    return json.loads(row[0])
+    return db.get("E" + eid, "D")
 
 
 def valid(e):
@@ -208,7 +207,7 @@ def run():
     fill(a, "Minimum budget", "12.50")
     click(a, "Create event")
     visible(a, "Invite friends")
-    db = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)
+    db = open_db()
     eid = a.url.split("/")[-1]
     assert (
         event()["info"]["currency"] == "EUR" and event()["info"]["minimum"] == "12.50"
@@ -357,12 +356,7 @@ def run():
     a.locator("summary").click()
     check(a, "profile")
     expect(a.locator("main a.panel")).to_have_count(1)
-    logs = [
-        json.loads(r[0])
-        for r in db.execute(
-            "select body from records where p=? and s like 'A%'", ("E" + eid,)
-        )
-    ]
+    logs = list(db.list("E" + eid, "A"))
     assert sorted(row["revision"] for row in logs) == list(
         range(1, event()["revision"] + 1)
     )

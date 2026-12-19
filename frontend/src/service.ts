@@ -166,6 +166,16 @@ export async function auth(
 ) {
   checkConfig();
 
+  if (local && mode === "Reset password") {
+    await api("/auth/forgot-password", "POST", { email: username });
+    return "Set password";
+  }
+  if (local && mode === "Set password") {
+    await api("/auth/reset-password", "POST", {
+      email: username, code: confirmationCode.trim(), password,
+    });
+    return "Sign in";
+  }
   if (local || mode === "Sign in") {
     try {
       current = await api(
