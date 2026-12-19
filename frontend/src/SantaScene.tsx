@@ -47,13 +47,20 @@ export function SantaScene({
     let active = true;
     const isJsdom =
       typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
-    if (!isJsdom && typeof customElements !== "undefined") {
+    const el = mvRef.current;
+    if (!el) return;
+    const scene = el.parentElement;
+    const stage = scene?.closest(".stage");
+    const loadViewer = () => {
+      stage?.removeEventListener("pointermove", loadViewer);
+      scene?.removeEventListener("pointerdown", loadViewer);
+      if (isJsdom || typeof customElements === "undefined") return;
       import("@google/model-viewer").catch(() => {
         if (active) setFailed(true);
       });
-    }
-    const el = mvRef.current;
-    if (!el) return;
+    };
+    stage?.addEventListener("pointermove", loadViewer);
+    scene?.addEventListener("pointerdown", loadViewer);
     if (el.loaded) setHasModel(true);
     const ok = () => {
       if (active) {
@@ -71,6 +78,8 @@ export function SantaScene({
     el.addEventListener("error", bad);
     return () => {
       active = false;
+      stage?.removeEventListener("pointermove", loadViewer);
+      scene?.removeEventListener("pointerdown", loadViewer);
       el.removeEventListener("load", ok);
       el.removeEventListener("error", bad);
     };
@@ -78,6 +87,9 @@ export function SantaScene({
 
   return (
     <div className={"santa" + (hasModel ? " has-model" : "")}>
+      {!hasModel && (
+        <img src="/santa-preview.webp" alt="" fetchPriority="high" className="santa-preview" />
+      )}
       {!failed && (
         <model-viewer
           ref={mvRef}

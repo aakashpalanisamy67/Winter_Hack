@@ -114,17 +114,19 @@
   filter: drop-shadow(0 28px 36px rgba(60, 8, 10, 0.38))
     drop-shadow(0 6px 14px rgba(0, 0, 0, 0.22));
 }
+.santa-hero-shell .santa-preview,
 .santa-hero-shell .santa model-viewer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  animation: santa-bob 6s ease-in-out infinite;
+}
+.santa-hero-shell .santa model-viewer {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 260ms ease-out;
   --poster-color: transparent;
   background: transparent;
-  animation: santa-bob 6s ease-in-out infinite;
 }
 @keyframes santa-bob {
   50% {

@@ -5,9 +5,14 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <title>Secret Santa, Sorted</title>
+    <link rel="icon" type="image/svg+xml" href="/gift.svg" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="display:grid;place-items:center;min-height:90svh">
+        <img src="/gift.svg" width="52" height="52" alt="Loading Secret Santa" />
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
