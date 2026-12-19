@@ -142,7 +142,7 @@ def timing(row, now):
 
 
 def dispatch(
-    db, path, method, body, headers, origin, authenticate=cognito, secure=True
+    db, path, method, body, headers, origin, authenticate=cognito, secure=True, recovery=None
 ):
     name = "__Host-sorted" if secure else "sorted_dev"
     clear = cookie(name, "", secure)
@@ -158,6 +158,11 @@ def dispatch(
                 "Invalid request origin",
                 403,
             )
+        if not secure and recovery and method == "POST" and path in (
+            "/auth/forgot-password", "/auth/reset-password"
+        ):
+            recovery(db, path, json.loads(body or "{}"))
+            return 200, {"ok": True}, None
         key = session_key(headers, name)
         if method == "POST" and path in ("/login", "/register"):
             values = json.loads(body or "{}")
@@ -166,7 +171,7 @@ def dispatch(
                 and set(values) == {"email", "password"}
                 and all(isinstance(x, str) and x for x in values.values())
             )
-            user, email = authenticate(path, values)
+            user, email, *version = authenticate(path, values)
             raw = secrets.token_urlsafe(32)
             digest = hashlib.sha256(raw.encode()).hexdigest()
             now = clock()
@@ -178,6 +183,8 @@ def dispatch(
                 generation=secrets.token_hex(16),
                 revision=1,
             )
+            if version:
+                row["passwordVersion"] = version[0]
             changes = [("session", digest, row, 0)]
             if key:
                 changes.append(("session", key, None))
@@ -189,6 +196,12 @@ def dispatch(
             now = clock()
             require(row and "generation" in row, "Sign in required", 401)
             try:
+                if not secure or "passwordVersion" in row:
+                    account = db.get("account", row["email"])
+                    if (not account or account["id"] != row["id"]
+                            or account.get("passwordVersion", 0) != row.get("passwordVersion", 0)):
+                        db.commit([("session", key, None, row["revision"])])
+                        raise Error(401, "Sign in required")
                 if timing(row, now)["remaining"] <= 0:
                     db.commit([("session", key, None, row["revision"])])
                     raise Error(401, "Session expired")

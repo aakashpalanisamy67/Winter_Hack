@@ -15,13 +15,13 @@ Member records hold join time, wish, outgoing gift, disclosure state and private
 
 ## Consistency and capacity
 
-backend/store.py uses TransactWriteItems. New records require absent keys where uniqueness matters. Existing event puts and deletes compare the stored numeric revision. The same commit includes audit and any affected membership or invitation records. Event removal for 50 people takes 53 operations. Stale transactions cannot delete a newly changed roster. Profile-only edits compare the profile revision. Existing stored profiles without a body revision use 1, matching the original record rev. Unsaved profiles use 0. SQLite mirrors conditional transactions with BEGIN IMMEDIATE for development.
+backend/store.py uses TransactWriteItems. New records require absent keys where uniqueness matters. Existing event puts and deletes compare the stored numeric revision. The same commit includes audit and any affected membership or invitation records. Event removal for 50 people takes 53 operations. Stale transactions cannot delete a newly changed roster. Profile-only edits compare the profile revision. Existing stored profiles without a body revision use 1, matching the original record rev. Unsaved profiles use 0. Development uses the same adapter against DynamoDB Local.
 
 Each event is limited to 50 members and 100 rules. A 380000-byte JSON check leaves headroom below DynamoDB's 400 KB item limit. Replacing the full record increases write cost and contention as it grows. Dashboard queries read up to 21 membership pointers per page and fetch at most 20 events. Revisit partitioning and pagination before increasing limits.
 
 ## Retention
 
-Leaving removes the member's wish and reference. Pre-draw deletion removes live event data and invitation. Replay receipts, completed events, profiles and separate audit entries persist without TTL. The template retains table and pool on stack deletion and enables point-in-time recovery. Backups can outlive live records. Define organizational retention, restore access and erasure procedures before production use. Local data persists in sorted.sqlite.
+Leaving removes the member's wish and reference. Pre-draw deletion removes live event data and invitation. Replay receipts, completed events, profiles and separate audit entries persist without TTL. The template retains table and pool on stack deletion and enables point-in-time recovery. Backups can outlive live records. Define organizational retention, restore access and erasure procedures before production use. DynamoDB Local persists records in its configured data directory.
 
 ## Audited IAM and transaction contract
 

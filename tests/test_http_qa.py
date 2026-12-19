@@ -5,16 +5,15 @@ from pathlib import Path
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import pytest
-from local import Server, SQLite
+from local import Server
 from test_service import info
 
 
 @pytest.fixture
-def http(tmp_path, monkeypatch):
+def http(db, monkeypatch):
     monkeypatch.setenv("SITE", "http://localhost:5173")
-    file = str(tmp_path / "qa.sqlite")
-    monkeypatch.setenv("SORTED_DB", file)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    server.db = db
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     observations = []
@@ -64,7 +63,7 @@ def http(tmp_path, monkeypatch):
         return data
 
     try:
-        yield send, file
+        yield send, db
     finally:
         server.shutdown()
         server.server_close()
@@ -76,7 +75,7 @@ def http(tmp_path, monkeypatch):
 
 
 def test_http_contract(http):
-    send, file = http
+    send, store = http
 
     def register(name):
         v = dict(email=name + "@example.org", password=secrets.token_urlsafe(18))
@@ -100,7 +99,6 @@ def test_http_contract(http):
     long_key = send("POST", "/register", body={"email": "long@e.org", "password": "x" * 129})
     send("POST", "/logout", long_key)
     a, b, c, d = map(register, "abcd")
-    store = SQLite(file)
     assert not store.get("session", d)
     digest = hashlib.sha256(d.encode()).hexdigest()
     assert store.get("session", digest)

@@ -1,6 +1,4 @@
 import pytest, json, boto3, time
-from moto import mock_aws
-from local import SQLite
 from app import request, handler
 from store import Dynamo
 from domain import Error
@@ -35,27 +33,6 @@ def test_repair(revealed):
     if revealed:
         expanded = recover(old, "e", set(), True)
         assert sum(expanded[k] != old[k] for k in expanded) == 2
-
-
-@pytest.fixture(params=["sqlite", "dynamo"])
-def db(request):
-    if request.param == "sqlite":
-        yield SQLite(":memory:")
-    else:
-        with mock_aws():
-            c = boto3.client("dynamodb", region_name="us-east-1")
-            c.create_table(
-                TableName="sorted",
-                KeySchema=[
-                    dict(AttributeName=k, KeyType=t)
-                    for k, t in [("pk", "HASH"), ("sk", "RANGE")]
-                ],
-                AttributeDefinitions=[
-                    dict(AttributeName=k, AttributeType="S") for k in ["pk", "sk"]
-                ],
-                BillingMode="PAY_PER_REQUEST",
-            )
-            yield Dynamo(c, "sorted")
 
 
 info = dict(
@@ -191,12 +168,10 @@ def test_closed_delete(db):
     assert not call(db, "a", "GET", "/me")["events"]
 
 
-def test_simultaneous_exit(tmp_path):
+def test_simultaneous_exit(db):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    file = str(tmp_path / "race.sqlite")
-    db = SQLite(file)
     p = "/events/" + call(db, "a", "POST", "/events", info)["id"]
     code = call(db, "a", "GET", p)["code"]
     for u in "bcd":
@@ -204,14 +179,14 @@ def test_simultaneous_exit(tmp_path):
     call(db, "a", "POST", p + "/draw", dict(revision=4))
     barrier = Barrier(2)
 
-    class Concurrent(SQLite):
+    class Concurrent(Dynamo):
         def commit(self, changes):
             barrier.wait(timeout=3)
             super().commit(changes)
 
     def leave(u):
         return request(
-            Concurrent(file), u, u, "POST", p + "/dropout", '{"revision":5}'
+            Concurrent(db.client, db.table), u, u, "POST", p + "/dropout", '{"revision":5}'
         )[0]
 
     with ThreadPoolExecutor(2) as pool:
@@ -257,10 +232,9 @@ def test_profile_wishlist_and_removal(db):
     call(db, "b", "GET", p, status=403)
 
 
-def test_lambda_success(monkeypatch):
+def test_lambda_success(monkeypatch, db):
     import app
 
-    db = SQLite(":memory:")
     monkeypatch.setattr("app.Dynamo", lambda *args: db)
     monkeypatch.setattr(boto3, "client", lambda *args: None)
     monkeypatch.setenv("TABLE", "test")
@@ -457,12 +431,10 @@ def test_recovery_commit_and_rollback(db, revealed):
 
 
 @pytest.mark.parametrize("race", ["draw", "first_reveal", "draw_exit", "draw_remove"])
-def test_revision_races(tmp_path, race):
+def test_revision_races(db, race):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    file = str(tmp_path / "lock.sqlite")
-    db = SQLite(file)
     path, _ = new_group(db)
     pk = "E" + path[8:]
     if race == "first_reveal":
@@ -470,7 +442,7 @@ def test_revision_races(tmp_path, race):
     before = db.get(pk, "D")
     barrier = Barrier(2)
 
-    class Concurrent(SQLite):
+    class Concurrent(Dynamo):
         def commit(self, changes):
             barrier.wait(timeout=5)
             super().commit(changes)
@@ -478,7 +450,7 @@ def test_revision_races(tmp_path, race):
     def submit(job):
         user, route = job
         return request(
-            Concurrent(file),
+            Concurrent(db.client, db.table),
             user,
             "x",
             "DELETE" if route.startswith("/participants/") else "POST",
@@ -693,16 +665,14 @@ def test_dashboard_window(db):
     assert [e["id"] for e in page["events"] + end["events"]] == ids
 
 
-def test_join_while_closing(tmp_path):
+def test_join_while_closing(db, new_table):
     from threading import Barrier
     from concurrent.futures import ThreadPoolExecutor
 
-    file = str(tmp_path / "join.sqlite")
-    db = SQLite(file)
     path, code = new_group(db, "ab")
     barrier = Barrier(2)
 
-    class Concurrent(SQLite):
+    class Concurrent(Dynamo):
         def commit(self, changes):
             barrier.wait(timeout=5)
             super().commit(changes)
@@ -710,7 +680,7 @@ def test_join_while_closing(tmp_path):
     def submit(job):
         user, route, payload = job
         return request(
-            Concurrent(file), user, "x", "POST", path + route, json.dumps(payload)
+            Concurrent(db.client, db.table), user, "x", "POST", path + route, json.dumps(payload)
         )[0]
 
     with ThreadPoolExecutor(2) as pool:
@@ -728,7 +698,9 @@ def test_join_while_closing(tmp_path):
         == ("c" in e["members"])
         == bool(db.get("Uc", "M" + path[8:]))
     )
-    restored = SQLite(":memory:")
-    db.conn.backup(restored.conn)
+    restored = new_table()
+    for page in db.client.get_paginator("scan").paginate(TableName=db.table, ConsistentRead=True):
+        for item in page["Items"]:
+            restored.client.put_item(TableName=restored.table, Item=item)
     assert restored.get("E" + path[8:], "D") == e
     assert len(list(restored.list("E" + path[8:], "A"))) == 3

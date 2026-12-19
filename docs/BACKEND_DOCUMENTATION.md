@@ -1,6 +1,6 @@
 # Python service
 
-backend/app.py validates trusted authorizer context, parses JSON, maps domain failures and returns private no-store responses. Unexpected service errors expose only a generic response. The log contains the exception class. backend/domain.py centralizes field constraints, permission checks, event transitions and output projections. backend/matching.py is independent of AWS. backend/store.py implements the DynamoDB operations. local.py provides a separate HTTP and SQLite adapter for development.
+backend/app.py validates trusted authorizer context, parses JSON, maps domain failures and returns private no-store responses. Unexpected service errors expose only a generic response. The log contains the exception class. backend/domain.py centralizes field constraints, permission checks, event transitions and output projections. backend/matching.py is independent of AWS. backend/store.py implements the DynamoDB operations. local.py provides a loopback HTTP adapter with DynamoDB Local for development.
 
 Open registration expires at the end of the UTC deadline. An explicit close remains closed. A draw is permitted before or after closure and freezes event settings and new restrictions. Removal by organizers is pre-draw only. Participants can leave until completion when a feasible assignment remains. The organizer participates and cannot leave. Gift status is self-reported, including Received. Completion is manual and freezes updates while permitting reveal.
 

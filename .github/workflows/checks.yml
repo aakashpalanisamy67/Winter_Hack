@@ -5,6 +5,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local
+        ports:
+          - 8000:8000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,7 +39,7 @@ jobs:
       - run: python -m pytest
       - run: cfn-lint template.yaml
       - run: |
-          export SORTED_DB="$RUNNER_TEMP/sorted.sqlite" QA_OUTPUT="$RUNNER_TEMP/qa"
+          export TABLE="qa_$GITHUB_RUN_ID" QA_OUTPUT="$RUNNER_TEMP/qa"
           export CHROMIUM=$(which google-chrome) SITE=http://localhost:5173
           npm --prefix frontend run dev &
           curl --retry 15 --retry-connrefused --retry-delay 1 http://localhost:5173

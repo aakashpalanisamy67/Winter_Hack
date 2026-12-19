@@ -1,3 +1,5 @@
+Current tests require DynamoDB Local. Follow [setup](SETUP_GUIDE.md). Counts below predate the storage migration.
+
 # Session regression run, 2026-12-18
 
 Windows, Python 3.13 and Node 22. Install requirements-dev.txt in an isolated environment and run from the repository root. These results supersede earlier authentication test counts.
@@ -12,7 +14,7 @@ Windows, Python 3.13 and Node 22. Install requirements-dev.txt in an isolated en
 |python tests/qa_resilience.py|Passed lost-response recovery, stale profile, pagination, logout and Back navigation.|
 |python tests/browser.py, tests/qa_forms.py and tests/qa_browser.py|Passed with disposable local accounts, including 10 private reveals and 45 audit rows|
 
-Use SITE matching the exact loopback Vite origin, CHROMIUM pointing to a local browser executable and SORTED_PORT matching the Vite proxy. Start Vite and wait for readiness. Run python tests/session_browser.py before starting local.py because this test starts its own temporary API. For the other browser scripts start local.py with a disposable SORTED_DB and set QA_OUTPUT to a scratch directory.
+Use SITE matching the exact loopback Vite origin, CHROMIUM pointing to a local browser executable and SORTED_PORT matching the Vite proxy. Start Vite and wait for readiness. Run python tests/session_browser.py before starting local.py because this test starts its own temporary API. For the other browser scripts start local.py with a disposable TABLE starting with qa_ and set QA_OUTPUT to a scratch directory.
 
 Cold Vite startup exceeded the original browser navigation timeout on Windows. The initial navigation now allows 150 seconds. The two-tab test caught inconsistent expiry messages during simultaneous checks. The final run passed after handling delayed verification and using the deadline context on 401.
 
@@ -46,13 +48,13 @@ Linux, Python 3.12.14, Node 24.22.3, Chromium, cfn-lint 1.63.0 and SAM CLI 1.175
 
 ## Reproducing the demo
 
-Follow SETUP_GUIDE.md for dependencies. For this audit the API used SORTED_PORT=8822 and an isolated SORTED_DB, with Vite started using the same backend port and --port 5222. The app also supports the default ports in the setup guide. Leave all cloud variables unset for development and Vitest. Start both services before tests/browser.py.
+Follow SETUP_GUIDE.md for dependencies. For this audit the API used SORTED_PORT=8822 and an isolated TABLE, with Vite started using the same backend port and --port 5222. The app also supports the default ports in the setup guide. Leave all cloud variables unset for development and Vitest. Start both services before tests/browser.py.
 
 For a fresh test environment use npm --prefix frontend ci and the dependencies from requirements-dev.txt, then run the following with the same environment in the server, frontend and test terminals. The database must be a new disposable file outside the project. Replace the path if it exists. On a machine with an existing Vite server use a separate checkout or stop the development process before launching another.
 
 ```sh
 export SITE=http://localhost:5222 SORTED_PORT=8822
-export SORTED_DB="$PWD/../qa-workflow.sqlite" QA_OUTPUT="$PWD/../qa-evidence"
+export TABLE="qa_workflow" QA_OUTPUT="$PWD/../qa-evidence"
 # Terminal 1
 python local.py
 # Terminal 2

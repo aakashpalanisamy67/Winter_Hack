@@ -3,7 +3,6 @@
 import os
 import secrets
 import sys
-import tempfile
 from urllib.parse import urlsplit
 import threading
 from pathlib import Path
@@ -12,18 +11,19 @@ from http.server import ThreadingHTTPServer
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path.cwd()))
-from local import Server
+from local import Server, open_db
 import app
 
 site = os.getenv("SITE", "http://localhost:5173")
 assert urlsplit(site).hostname in ("localhost", "127.0.0.1")
 now = 0
 app.clock = lambda: now
-with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
-    os.environ["SORTED_DB"] = str(Path(tmp) / "test.sqlite")
+with sync_playwright() as driver:
+    os.environ["TABLE"] = "tabs_" + secrets.token_hex(12)
     server = ThreadingHTTPServer(
         ("127.0.0.1", int(os.getenv("SORTED_PORT", "8787"))), Server
     )
+    server.db = open_db()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = driver.chromium.launch(executable_path=os.environ["CHROMIUM"])
     context = browser.new_context()
@@ -94,3 +94,4 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
         browser.close()
         server.shutdown()
         server.server_close()
+        server.db.client.delete_table(TableName=server.db.table)

@@ -108,13 +108,19 @@ function Login({
   done: () => void;
   inviteCode?: string | null;
 }) {
-  const [mode, set] = useState("Sign in"),
+  const [mode, changeMode] = useState("Sign in"),
     [email, save] = useState(""),
     [displayName, setDisplayName] = useState(""),
     [pw, setPw] = useState(""),
     [confirmPw, setConfirmPw] = useState(""),
     [notice, inform] = useState("");
-  const mismatch = mode === "Register" && confirmPw.length > 0 && pw !== confirmPw;
+  function set(next: string) {
+    changeMode(next);
+    setPw("");
+    setConfirmPw("");
+  }
+  const choosingPassword = mode === "Register" || mode === "Set password";
+  const mismatch = choosingPassword && confirmPw.length > 0 && pw !== confirmPw;
   return (
     <section className="panel max-w-md mx-auto">
       {inviteCode && (
@@ -156,6 +162,11 @@ function Login({
         </small>
       )}
       {notice && <p role="status">{notice}</p>}
+      {local && mode === "Set password" && (
+        <p>Enter the six-digit code sent to your registered email. Check your spam folder too.
+          It expires in 10 minutes. Wait 60 seconds before requesting another.
+          Choose a password with 12 to 128 characters.</p>
+      )}
       <Form
         key={mode}
         label={mode}
@@ -163,7 +174,7 @@ function Login({
           const cleanEmail = (v.email || "").trim();
           if (cleanEmail.length > 254 || !STRICT_EMAIL.test(cleanEmail))
             throw Error("Use a valid email address");
-          if (mode === "Register" && pw !== confirmPw)
+          if (choosingPassword && pw !== confirmPw)
             throw Error("Passwords do not match");
           save(cleanEmail);
           const next = await auth(mode, { ...v, email: cleanEmail });
@@ -175,7 +186,9 @@ function Login({
                 : mode === "Verify email"
                   ? "Email verified. Sign in to continue."
                   : next === "Verify email" || next === "Set password"
-                    ? "Check your email for a confirmation code."
+                    ? next === "Set password"
+                      ? "If this account exists, check your inbox for a reset code."
+                      : "Check your email for a confirmation code."
                     : "",
             );
             set(next);
@@ -225,7 +238,7 @@ function Login({
               value={pw}
               onInput={setPw}
             />
-            {mode === "Register" && (
+            {choosingPassword && (
               <>
                 <PasswordInput
                   name="confirmPassword"
@@ -252,11 +265,9 @@ function Login({
         )}
       </Form>
       {mode === "Sign in" ? (
-        !local && (
-          <button onClick={() => set("Reset password")}>
-            Forgot password?
-          </button>
-        )
+        <button onClick={() => { inform(""); set("Reset password"); }}>
+          Forgot password?
+        </button>
       ) : (
         <button
           onClick={() => {
@@ -272,8 +283,13 @@ function Login({
           I have a verification code
         </button>
       )}
-      {!local && mode === "Reset password" && (
+      {mode === "Reset password" && (
         <button onClick={() => set("Set password")}>I have a reset code</button>
+      )}
+      {mode === "Set password" && (
+        <button onClick={() => { inform(""); set("Reset password"); }}>
+          Request another code
+        </button>
       )}
       {mode === "Verify email" && (
         <button

@@ -9,8 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 import app
 from domain import Error
-from local import SQLite, account_auth
-from test_service import db
+from local import account_auth
 
 origin = "https://app.example.org"
 headers = {"origin": origin, "x-sorted": "1"}
@@ -29,8 +28,7 @@ def send(db, path, cookie="", extra=None, payload=body):
     )
 
 
-def test_cookie_lifecycle_and_csrf():
-    db = SQLite(":memory:")
+def test_cookie_lifecycle_and_csrf(db):
     _, data, issued = send(db, "/register")
     assert set(data) == {"generation", "remaining"}
     assert issued.startswith("__Host-sorted=") and "Domain" not in issued
@@ -131,8 +129,7 @@ def test_cognito_exchange(monkeypatch):
         provider.reset_mock()
 
 
-def test_logout_wins_over_pending_activity(monkeypatch):
-    db = SQLite(":memory:")
+def test_logout_wins_over_pending_activity(monkeypatch, db):
     cookie = send(db, "/register")[2].split(";")[0]
     commit = db.commit
 
