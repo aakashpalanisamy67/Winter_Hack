@@ -106,6 +106,7 @@ def test_workflow(db):
 def test_validation(db):
     for override in [
         dict(minimum="26"),
+        dict(capacity="2"),
         dict(capacity="51"),
         dict(date="1999-01-01"),
         dict(title=[]),
@@ -202,9 +203,12 @@ def test_failed_exit_keeps_event(db):
     p = "/events/" + call(db, "a", "POST", "/events", info)["id"]
     code = call(db, "a", "GET", p)["code"]
     call(db, "b", "POST", p + "/join", dict(code=code))
-    call(db, "a", "POST", p + "/draw", dict(revision=2))
-    call(db, "b", "POST", p + "/dropout", dict(revision=3), 409)
-    assert call(db, "b", "GET", p)["revision"] == 3
+    call(db, "a", "POST", p + "/draw", dict(revision=2), 409)
+    call(db, "c", "POST", p + "/join", dict(code=code))
+    call(db, "a", "POST", p + "/draw", dict(revision=3))
+    call(db, "c", "POST", p + "/dropout", dict(revision=4))
+    call(db, "b", "POST", p + "/dropout", dict(revision=5), 409)
+    assert call(db, "b", "GET", p)["revision"] == 5
 
 
 def test_profile_wishlist_and_removal(db):
@@ -555,11 +559,12 @@ def test_capacity_expiry_and_reactivation(db, monkeypatch):
     from datetime import datetime, UTC
     import domain
 
-    p = "/events/" + call(db, "a", "POST", "/events", dict(info, capacity="2"))["id"]
+    p = "/events/" + call(db, "a", "POST", "/events", dict(info, capacity="3"))["id"]
     code = call(db, "a", "GET", p)["code"]
     call(db, "b", "POST", p + "/join", dict(code=code))
+    call(db, "d", "POST", p + "/join", dict(code=code))
     call(db, "c", "POST", p + "/join", dict(code=code), 409)
-    call(db, "b", "POST", p + "/dropout", dict(revision=2))
+    call(db, "b", "POST", p + "/dropout", dict(revision=3))
 
     class Clock:
         @staticmethod
@@ -569,7 +574,7 @@ def test_capacity_expiry_and_reactivation(db, monkeypatch):
     monkeypatch.setattr(domain, "datetime", Clock)
     assert call(db, "a", "GET", p)["status"] == "Closed"
     call(db, "c", "POST", p + "/join", dict(code=code), 409)
-    call(db, "a", "PATCH", p, dict(info, revision=3, deadline="2099-01-02"))
+    call(db, "a", "PATCH", p, dict(info, revision=4, deadline="2099-01-02"))
     call(db, "c", "POST", p + "/join", dict(code=code))
 
 

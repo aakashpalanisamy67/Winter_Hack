@@ -1,0 +1,168 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  ArtifactBucket:
+    Type: String
+    Description: Name of the Mumbai S3 bucket containing lambda.zip
+Resources:
+  Hosting:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Ref AWS::StackName
+      Platform: WEB
+      CustomRules: [{"Source": "/login", "Target": "/index.html", "Status": "200"}, {"Source": "/create", "Target": "/index.html", "Status": "200"}, {"Source": "/join", "Target": "/index.html", "Status": "200"}, {"Source": "/dashboard", "Target": "/index.html", "Status": "200"}, {"Source": "/event/<*>", "Target": "/index.html", "Status": "200"}]
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**/*'
+            headers:
+              - key: Cache-Control
+                value: no-store
+              - key: Strict-Transport-Security
+                value: max-age=31536000
+              - key: Referrer-Policy
+                value: no-referrer
+              - key: X-Content-Type-Options
+                value: nosniff
+              - key: Content-Security-Policy
+                value: "default-src 'self'; connect-src 'self' https: blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+              - key: Permissions-Policy
+                value: "camera=(), microphone=(), geolocation=(), payment=()"
+              - key: X-Frame-Options
+                value: DENY
+
+  MainBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Hosting.AppId
+      BranchName: main
+      EnableAutoBuild: false
+  Records:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+  Pool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UsernameAttributes: [email]
+      UsernameConfiguration: { CaseSensitive: false }
+      AutoVerifiedAttributes: [email]
+      UserAttributeUpdateSettings:
+        AttributesRequireVerificationBeforeUpdate: [email]
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - { Name: verified_email, Priority: 1 }
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      IdTokenValidity: 15
+      AccessTokenValidity: 15
+      RefreshTokenValidity: 7
+      TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: days }
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 60
+        ThrottlingRateLimit: 30
+      CorsConfiguration:
+        AllowOrigins: [!Sub 'https://main.${Hosting.DefaultDomain}']
+        AllowCredentials: true
+        AllowHeaders: [X-Sorted, X-Generation, Content-Type]
+        AllowMethods: [GET, POST, PATCH, PUT, DELETE, OPTIONS]
+  Service:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri:
+        Bucket: !Ref ArtifactBucket
+        Key: lambda.zip
+      Handler: app.handler
+      MemorySize: 512
+      Timeout: 25
+      Environment:
+        Variables:
+          FRONTEND_ORIGIN: !Sub 'https://main.${Hosting.DefaultDomain}'
+          CLIENT: !Ref Client
+          ISSUER: !GetAtt Pool.ProviderURL
+          TABLE: !Ref Records
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:BatchGetItem, dynamodb:Query]
+              Resource: !GetAtt Records.Arn
+            # IAM checks each transaction member. No Update or standalone ConditionCheck.
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:DeleteItem]
+              Condition:
+                StringEquals:
+                  dynamodb:EnclosingOperation: TransactWriteItems
+              Resource: !GetAtt Records.Arn
+      Events:
+        # Leave OPTIONS to HTTP API's unauthenticated CORS responder.
+        GetRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: GET
+        PostRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: POST
+        PutRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: PUT
+        PatchRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: PATCH
+        DeleteRequests:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /{proxy+}
+            Method: DELETE
+Outputs:
+  ViteApi:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  VitePool:
+    Value: !Ref Pool
+  ViteClient:
+    Value: !Ref Client
+
+  Website:
+    Value: !Sub 'https://main.${Hosting.DefaultDomain}'

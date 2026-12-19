@@ -111,7 +111,7 @@ it("validates required fields, capacity slider, and INR defaults", () => {
   ).toBe(false);
   const input = screen.getByLabelText("Participant limit") as HTMLInputElement;
   expect(input.type).toBe("range");
-  expect(input.min).toBe("2");
+  expect(input.min).toBe("3");
   expect(input.max).toBe("50");
   fireEvent.change(input, { target: { value: "20" } });
   expect(screen.getByText("20 participants")).toBeTruthy();
@@ -410,6 +410,7 @@ it("renders stage stepper, local QR, WhatsApp share link, Santa preview, and rev
       "Need at least 3 participants before names can be drawn",
     ),
   ).toBeTruthy();
+  expect(screen.queryByText("Draw names")).toBeNull();
   expect(await screen.findByLabelText("Event invitation QR code")).toBeTruthy();
   const wa = screen.getByRole("link", { name: "Share on WhatsApp" });
   expect(wa.getAttribute("href")).toContain("https://wa.me/?text=");

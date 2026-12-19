@@ -28,6 +28,14 @@ def send(db, path, cookie="", extra=None, payload=body):
     )
 
 
+def test_amplify_partitioned_cookie(monkeypatch):
+    monkeypatch.setenv("FRONTEND_ORIGIN", "https://main.example.amplifyapp.com")
+    for value in ("example", ""):
+        cookie = app.cookie("__Host-sorted", value, True)
+        assert "HttpOnly; Secure; SameSite=None; Partitioned" in cookie
+    assert "SameSite=Lax" in app.cookie("sorted_dev", "", False)
+
+
 def test_cookie_lifecycle_and_csrf(db):
     _, data, issued = send(db, "/register")
     assert set(data) == {"generation", "remaining"}

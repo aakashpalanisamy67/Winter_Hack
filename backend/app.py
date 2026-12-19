@@ -114,6 +114,11 @@ def cognito(path, values):
 
 def cookie(name, value, secure):
     age = LIFETIME if value else 0
+    if secure and os.environ.get("FRONTEND_ORIGIN", "").endswith(".amplifyapp.com"):
+        return (
+            f"{name}={value}; Path=/; Max-Age={age}; HttpOnly; Secure; "
+            "SameSite=None; Partitioned"
+        )
     return f"{name}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax" + (
         "; Secure" if secure else ""
     )

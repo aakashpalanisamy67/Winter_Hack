@@ -452,7 +452,7 @@ function EventForm({
   const [maximum, setMaximum] = useState(
     event?.maximum ?? String(preset.max),
   );
-  const [capacity, setCapacity] = useState(Number(event?.capacity || 12));
+  const [capacity, setCapacity] = useState(Math.max(3, Number(event?.capacity || 12)));
   const [deadline, setDeadline] = useState(event?.deadline || "");
   const [date, setDate] = useState(event?.date || "");
 
@@ -461,7 +461,7 @@ function EventForm({
   const maxNum = Math.max(minNum, Math.min(preset.max, Number(maximum) || 0));
   const minPct = (minNum / preset.max) * 100;
   const maxPct = (maxNum / preset.max) * 100;
-  const capPct = ((capacity - 2) / 48) * 100;
+  const capPct = ((capacity - 3) / 47) * 100;
 
   const dateError =
     deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline < today
@@ -531,7 +531,7 @@ function EventForm({
             id="capacity-slider"
             name="capacity"
             type="range"
-            min={2}
+            min={3}
             max={50}
             value={capacity}
             className="single-slider"
@@ -1326,7 +1326,7 @@ function ShareKit({ title, link }: { title: string; link: string }) {
     <div className="share-kit">
       <div className="share-controls">
         <input aria-label="Invitation link" readOnly value={link} />
-        <div className="flex flex-wrap gap-3">
+        <div className="share-actions">
           <Form
             key={link}
             label="Copy link"
@@ -1546,10 +1546,10 @@ export function Exchange() {
                   </div>
                 ))}
                 {!drawn &&
-                  (e.count < 2 ? (
+                  (e.count < 3 ? (
                     <p>
-                      Invite at least one more person to set restrictions or
-                      draw names.
+                      Invite {3 - e.count} more {e.count === 2 ? "person" : "people"} to
+                      set restrictions or draw names.
                     </p>
                   ) : (
                     <>

@@ -56,8 +56,8 @@ def settings(v, count, today):
     )
     require(
         re.fullmatch("[0-9]{1,2}", values["capacity"])
-        and max(count, 2) <= int(values["capacity"]) <= 50,
-        "Choose a limit from the current group size up to 50",
+        and max(count, 3) <= int(values["capacity"]) <= 50,
+        f"Choose a participant limit from {max(count, 3)} to 50",
     )
     try:
         start, end = [date.fromisoformat(values[k]) for k in ("deadline", "date")]
@@ -343,6 +343,7 @@ def handle(db, user, email, method, path, v):
             require(rules.pop(route.split("/")[-1], None))
         elif route == "POST/draw":
             require(not pairs, "Already drawn", 409)
+            require(len(members) >= 3, "At least 3 participants are required to draw names", 409)
             e.update(pairs=draw(members, forbidden), status="Drawn", version=1)
             for person in members.values():
                 person["gift"] = "Assigned"

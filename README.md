@@ -1,5 +1,7 @@
 # Secret Santa, Sorted
 
+For Mumbai hosting without a custom domain, see the [CloudShell deployment guide](docs/DEPLOYMENT_GUIDE.md#mumbai-without-a-custom-domain).
+
 [Security audit](docs/SECURITY_AUDIT_REPORT.md) · [Regression results](docs/REGRESSION_TEST_REPORT.md) · [Master QA report](docs/QA_MASTER_REPORT.md) · [Defects and fixes](docs/BUG_TRACKER.md) · [20-step workflow](docs/END_TO_END_TEST_REPORT.md)
 
 [Independent audit](docs/PROJECT_ANALYSIS.md) · [Delivery status and demo checklist](docs/PROJECT_OVERVIEW.md) · [Local setup](docs/SETUP_GUIDE.md) · [AWS staging](docs/DEPLOYMENT_GUIDE.md) · [Test record](docs/TESTING_DOCUMENTATION.md)

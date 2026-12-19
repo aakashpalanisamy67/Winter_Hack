@@ -1,5 +1,24 @@
 # AWS staging guide
 
+## Mumbai without a custom domain
+
+Upload sorted-mumbai.zip to AWS CloudShell in ap-south-1. Run these commands in Bash.
+
+```bash
+work=$(mktemp -d)
+unzip -q sorted-mumbai.zip -d "$work" && cd "$work"
+npm install --prefix "$work/tools" node@24 --no-audit
+export PATH="$work/tools/node_modules/.bin:$PATH"
+python3 -m pip install --target tools/python boto3
+PYTHONPATH="$work/tools/python" python3 deploy.py
+```
+
+Check the account and SAM change set before confirming. This creates billable resources including an Amplify app and branch before the SAM prompt. SAM uses its managed S3 bucket. The script publishes a manual build and prints the main branch URL. Rerun with fresh source to update. The table and user pool are retained on stack deletion. Amplify is managed separately.
+
+This option uses the raw gateway URL and a Secure, HttpOnly, partitioned cookie on Amplify default domains. Use a browser supporting partitioned cookies. Test registration, confirmation, login, reload, event creation and logout on the deployed site. If browser policy blocks cross-site cookies, use the custom domain option below.
+
+## Custom domain and repository builds
+
 Status is BLOCKED for live deployment. Rebuild and validate the new Lambda package before any live rollout. No cloud application or service configuration was changed. These steps can create billable resources. Obtain authorization for the account, region, budget, repository connection and change set before proceeding.
 
 1. Prepare AWS CLI and SAM CLI with an authorized short-lived deployment role. Check aws sts get-caller-identity and the selected region. Use a dedicated staging account. Review Cognito email quotas, Lambda logging, API throttles, DynamoDB on-demand and recovery charges, Amplify builds, retained resources and budget alerts.

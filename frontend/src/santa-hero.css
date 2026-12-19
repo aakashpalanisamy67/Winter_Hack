@@ -278,23 +278,71 @@
     transition: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1024px), (max-height: 650px) {
+  .santa-hero-shell .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: 14px;
+    height: auto;
+    min-height: calc(100svh - 70px);
+    padding: 14px 16px 22px;
+  }
+  .santa-hero-shell .stage :is(nav, h1, .santa, .info, a.cta) {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .santa-hero-shell nav {
+    width: 100%;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .santa-hero-shell .logo {
+    font-size: clamp(16px, 4.8vw, 24px);
+    line-height: 1.15;
+  }
+  .santa-hero-shell .nav-r {
+    gap: 6px;
+    margin-left: auto;
+  }
+  .santa-hero-shell nav .pill {
+    padding: 9px 11px;
+    min-height: 42px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
   .santa-hero-shell h1 {
-    font-size: clamp(46px, 13.5vw, 88px);
+    font-size: min(15vw, 88px);
   }
   .santa-hero-shell .info {
-    right: 5%;
-    top: 62%;
-    width: 44%;
+    width: min(100%, 390px);
+    text-align: center;
+  }
+  .santa-hero-shell .info h2 {
+    font-size: clamp(20px, 5.8vw, 28px);
+    margin-bottom: 6px;
+  }
+  .santa-hero-shell .info p {
+    margin-bottom: 8px;
+    font-size: 14px;
   }
   .santa-hero-shell .gift {
     display: none;
   }
   .santa-hero-shell .santa {
-    width: 90%;
+    width: min(76vw, 390px, max(180px, 33svh));
   }
-  .santa-hero-shell nav {
-    left: 20px;
-    right: 20px;
+  .santa-hero-shell .stage a.cta {
+    padding: 14px 26px;
+    font-size: 17px;
+  }
+  .santa-hero-shell .toggle {
+    position: relative;
+    inset: auto;
+    display: flex;
+    margin: 0 auto 18px;
+    min-height: 42px;
   }
 }
