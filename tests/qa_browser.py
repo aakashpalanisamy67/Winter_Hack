@@ -202,9 +202,9 @@ def run():
     fill(a, "Registration deadline (UTC)", "2098-01-01")
     fill(a, "Gift exchange date", "2098-12-24")
     a.get_by_label("Currency").select_option("EUR")
-    fill(a, "Minimum budget", "80")
+    fill(a, "Minimum budget", "250")
     click(a, "Create event")
-    visible(a, "Minimum exceeds maximum")
+    visible(a, "Minimum budget cannot exceed maximum budget")
     fill(a, "Minimum budget", "12.50")
     click(a, "Create event")
     visible(a, "Invite friends")
@@ -230,7 +230,7 @@ def run():
         p.goto(invite if i % 2 else site + "/login")
         signup(p, i)
         if i % 2 == 0:
-            click(p, "Join an Event")
+            click(p, "Enter Invite Code")
             if i == 2:
                 check(p, "join")
             fill(p, "Invitation code", invite.split("=")[1])

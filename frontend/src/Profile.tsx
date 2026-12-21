@@ -117,16 +117,9 @@ export function Profile({
 
       <div className="profile-grid">
         <section className="panel">
-          <div className="flex items-center gap-4">
-            <span className="profile-hero-badge">
-              <ProfileAvatar id={avatarId} image={avatarImage} size={72} />
-            </span>
-            <div>
-              <h3>Profile details</h3>
-              <p>{profile.email}</p>
-            </div>
-          </div>
-          <div className="field-group">
+          <h3>Profile settings</h3>
+          <div className="form-section">
+            <span className="form-section-caption">Avatar</span>
             <div className="flex flex-wrap items-center gap-3">
               <input
                 ref={fileRef}
@@ -158,34 +151,46 @@ export function Profile({
             </div>
             <small>PNG, JPG, or WebP · Max 5 MB · Shown for this session.</small>
             {photoError && (
-              <span role="alert" className="error">
-                {photoError}
+              <span role="alert" className="error status-banner status-banner--error">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="7" stroke="#DC2626" strokeWidth="1.75" />
+                  <path d="M8 4.5v4M8 11.2v.3" stroke="#FFFFFF" strokeWidth="1.75" strokeLinecap="round" />
+                </svg>
+                <span>{photoError}</span>
               </span>
             )}
-          </div>
-          <div className="field-group">
-            <strong>Choose Avatar</strong>
-            <div
-              className="avatar-picker"
-              role="group"
-              aria-label="Choose Avatar"
-            >
-              {AVATAR_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className="avatar-option"
-                  aria-label={opt.label}
-                  aria-pressed={!avatarImage && avatarId === opt.id}
-                  onClick={() => {
-                    setPhotoError("");
-                    onAvatarImageChange?.(null);
-                    onAvatarChange?.(opt.id);
-                  }}
-                >
-                  <SilhouetteAvatar id={opt.id} size={26} />
-                </button>
-              ))}
+            <div className="field-group">
+              <strong>Choose Avatar</strong>
+              <div
+                className="avatar-picker"
+                role="group"
+                aria-label="Choose Avatar"
+              >
+                {AVATAR_OPTIONS.map((opt) => {
+                  const selected = !avatarImage && avatarId === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className="avatar-option"
+                      aria-label={opt.label}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setPhotoError("");
+                        onAvatarImageChange?.(null);
+                        onAvatarChange?.(opt.id);
+                      }}
+                    >
+                      <SilhouetteAvatar id={opt.id} size={28} />
+                      {selected && (
+                        <span className="avatar-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
           <Form
@@ -204,34 +209,61 @@ export function Profile({
               await reload();
             }}
           >
-            <Field
-              name="name"
-              label="Display name"
-              placeholder="How your group sees you"
-              value={profile.name}
-              max={40}
-            />
-            <Field
-              optional
-              name="preferences"
-              label="Personal gift preferences (private)"
-              placeholder="Sizes, allergies, favorite colors, or general notes"
-              value={profile.preferences}
-            />
+            <div className="form-section">
+              <span className="form-section-caption">Account</span>
+              <Field
+                name="name"
+                label="Display name"
+                placeholder="How your group sees you"
+                value={profile.name}
+                max={40}
+              />
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={profile.email}
+                  disabled
+                  aria-label="Email"
+                />
+              </label>
+            </div>
+            <div className="form-section">
+              <span className="form-section-caption">Preferences</span>
+              <Field
+                optional
+                name="preferences"
+                label="Personal gift preferences (private)"
+                placeholder="Sizes, allergies, favorite colors, or general notes"
+                value={profile.preferences}
+              />
+            </div>
           </Form>
         </section>
 
-        <div className="stack">
+        <aside className="profile-aside">
+          <section className="panel profile-identity-card">
+            <div className="profile-identity-row">
+              <span className="profile-hero-badge">
+                <ProfileAvatar id={avatarId} image={avatarImage} size={104} />
+              </span>
+              <div className="stack gap-1">
+                <h3>{profile.name}</h3>
+                <p>{profile.email}</p>
+              </div>
+            </div>
+          </section>
+
           <section className="panel">
             <h3>Exchange summary</h3>
             <div className="grid grid-cols-2 gap-4">
-              <div className="preview-card">
-                <small>Events hosted</small>
-                <strong className="text-3xl">{hostedCount}</strong>
+              <div className="profile-stat-tile profile-stat-tile--red">
+                <span className="bento-kicker">Events hosted</span>
+                <strong className="profile-stat-value">{hostedCount}</strong>
               </div>
-              <div className="preview-card">
-                <small>Events joined</small>
-                <strong className="text-3xl">{joinedCount}</strong>
+              <div className="profile-stat-tile profile-stat-tile--mint">
+                <span className="bento-kicker">Events joined</span>
+                <strong className="profile-stat-value">{joinedCount}</strong>
               </div>
             </div>
             <div className="flex flex-wrap gap-3 mt-2">
@@ -254,8 +286,12 @@ export function Profile({
               back in anytime.
             </p>
             {signOutError && (
-              <span role="alert" className="error">
-                {signOutError}
+              <span role="alert" className="error status-banner status-banner--error">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="7" stroke="#DC2626" strokeWidth="1.75" />
+                  <path d="M8 4.5v4M8 11.2v.3" stroke="#FFFFFF" strokeWidth="1.75" strokeLinecap="round" />
+                </svg>
+                <span>{signOutError}</span>
               </span>
             )}
             <button
@@ -276,7 +312,7 @@ export function Profile({
               {busyOut ? "Signing out…" : "Sign out"}
             </button>
           </section>
-        </div>
+        </aside>
       </div>
     </div>
   );

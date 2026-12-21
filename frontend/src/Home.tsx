@@ -1,5 +1,5 @@
 import "./santa-hero.css";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Gift } from "lucide-react";
 import {
@@ -21,21 +21,10 @@ export function Brand() {
 export function Home({
   signed = false,
   profileMenu,
-  theme = "red",
-  onThemeChange,
 }: {
   signed?: boolean;
   profileMenu?: ReactNode;
-  theme?: "red" | "cream";
-  onThemeChange?: (t: "red" | "cream") => void;
 }) {
-  const [localTheme, setLocalTheme] = useState<"red" | "cream">("red");
-  const activeTheme = onThemeChange ? theme : localTheme;
-  const toggleTheme = () => {
-    const next = activeTheme === "red" ? "cream" : "red";
-    if (onThemeChange) onThemeChange(next);
-    else setLocalTheme(next);
-  };
   const stage = useRef<HTMLElement>(null);
   const mv = useRef<ModelViewerElement>(null);
 
@@ -57,11 +46,11 @@ export function Home({
   };
 
   return (
-    <div className="santa-hero-shell" data-theme={activeTheme} role="main">
+    <div className="santa-hero-shell" data-theme="festive" role="main">
       <main
         className="stage"
         ref={stage}
-        data-theme={activeTheme}
+        data-theme="festive"
         onPointerMove={onMove}
         onPointerLeave={onLeave}
       >
@@ -226,14 +215,6 @@ export function Home({
           Create Secret Santa
         </Link>
       </main>
-
-      <button
-        type="button"
-        className="pill solid toggle"
-        onClick={toggleTheme}
-      >
-        {activeTheme === "red" ? "Switch to cream" : "Switch to red"}
-      </button>
     </div>
   );
 }

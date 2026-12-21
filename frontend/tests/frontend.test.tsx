@@ -24,7 +24,7 @@ it("navigation protects creation and supports registration", async () => {
   expect(screen.getByText("Register", { selector: "button" })).toBeTruthy();
 });
 
-it("supports santa-hero red/cream toggle, 3D model-viewer without 2D fallback, and real route links", () => {
+it("renders festive santa-hero with 3D model-viewer without 2D fallback and real route links", () => {
   vi.stubGlobal("scrollTo", vi.fn());
   render(
     <MemoryRouter>
@@ -32,10 +32,8 @@ it("supports santa-hero red/cream toggle, 3D model-viewer without 2D fallback, a
     </MemoryRouter>,
   );
   const shell = document.querySelector(".santa-hero-shell");
-  expect(shell?.getAttribute("data-theme")).toBe("red");
-  fireEvent.click(screen.getByRole("button", { name: "Switch to cream" }));
-  expect(shell?.getAttribute("data-theme")).toBe("cream");
-  expect(screen.getByRole("button", { name: "Switch to red" })).toBeTruthy();
+  expect(shell?.getAttribute("data-theme")).toBe("festive");
+  expect(screen.queryByRole("button", { name: /Switch to/i })).toBeNull();
 
   expect(document.querySelector('img[src="/santa.svg"]')).toBeNull();
   const viewer = document.querySelector("model-viewer");

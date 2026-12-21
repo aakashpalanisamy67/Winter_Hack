@@ -333,7 +333,7 @@ function ProfileMenu({
       </button>
       {open && (
         <div className="profile-dropdown" role="menu" aria-label="Account options">
-          <div className="profile-dropdown-meta">
+          <div className="profile-dropdown-meta" role="presentation">
             <span className="profile-dropdown-avatar">
               <ProfileAvatar id={avatarId} image={avatarImage} size={36} />
             </span>
@@ -369,7 +369,6 @@ export function App() {
   const [signed, set] = useState<boolean>(),
     [error, fail] = useState(""),
     [pendingInvite, setPendingInvite] = useState<string | null>(null),
-    [theme, setTheme] = useState<"red" | "cream">("red"),
     [avatarOverride, setAvatarOverride] = useState<AvatarId | null>(null),
     [avatarImage, setAvatarImage] = useState<string | null>(null),
     [profileMeta, setProfileMeta] = useState<{
@@ -455,19 +454,13 @@ export function App() {
       onSignOut={signOut}
     />
   ) : null;
-  const themeToggleBtn = (
-    <button
-      type="button"
-      className="pill"
-      onClick={() => setTheme((t) => (t === "red" ? "cream" : "red"))}
-    >
-      {theme === "red" ? "Switch to cream" : "Switch to red"}
-    </button>
-  );
   return (
-    <div className="app-shell" data-theme={theme}>
-      {!isHome && (
-        <div className="ambient-backdrop" aria-hidden="true">
+    <div className="app-shell" data-theme="festive">
+      <div className="ambient-backdrop" aria-hidden="true">
+        <span className="ambient-blob ambient-blob--red" />
+        <span className="ambient-blob ambient-blob--green" />
+        <span className="ambient-blob ambient-blob--mint" />
+        {!isHome && (
           <svg
             className="ambient-map"
             viewBox="0 0 1000 400"
@@ -475,9 +468,9 @@ export function App() {
           >
             <path d="M60 140c40-50 130-70 200-40s90 90 40 140-120 60-170 20S30 190 60 140zM380 90c50-40 150-30 200 20s20 110-40 130-140-10-170-60 0-60 10-90zM640 150c60-60 190-50 260 10s30 130-40 150-170 0-210-60 -30-60-10-100z" />
           </svg>
-          <Snowfall className="snowfall-inner" />
-        </div>
-      )}
+        )}
+        {!isHome && <Snowfall className="snowfall-inner" />}
+      </div>
       {!isHome && (
         <header className="site-header">
           <div className="flex items-center gap-4">
@@ -489,7 +482,6 @@ export function App() {
             )}
           </div>
           <div className="flex items-center gap-3 font-bold">
-            {themeToggleBtn}
             {profileMenuNode}
           </div>
         </header>
@@ -500,12 +492,7 @@ export function App() {
         </p>
       )}
       {isHome ? (
-        <Home
-          signed={!!signed}
-          profileMenu={profileMenuNode}
-          theme={theme}
-          onThemeChange={setTheme}
-        />
+        <Home signed={!!signed} profileMenu={profileMenuNode} />
       ) : (
         <main key={loc.pathname + loc.search + loc.hash}>
           {signed === undefined ? (

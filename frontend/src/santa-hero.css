@@ -2,7 +2,7 @@
   --hero-title-x: 0px;
   --hero-title-y: clamp(20px, 3.5vh, 40px);
   font-family: var(--font-body);
-  background: var(--bg);
+  background: transparent;
   min-height: 100vh;
   overflow-x: clip;
 }
@@ -13,9 +13,9 @@
   min-height: 580px;
   padding: 0;
   overflow: hidden;
-  background-color: var(--bg);
+  background-color: transparent;
   color: var(--ink);
-  transition: background-color 0.5s, color 0.5s;
+  transition: color 0.5s;
 }
 .santa-hero-shell .map {
   position: absolute;
@@ -54,30 +54,43 @@
   align-items: center;
 }
 .santa-hero-shell .pill {
-  font: 500 14px var(--font-serif);
+  font: 600 14px var(--font-body);
   padding: 10px 20px;
+  min-height: 44px;
   border-radius: 99px;
-  border: 1px solid var(--chrome-border);
-  background: var(--chrome-bg);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-fallback);
   box-shadow: var(--shadow-sm);
-  color: var(--chrome-ink);
+  color: #FFFFFF;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
 }
 .santa-hero-shell .pill:hover {
   transform: translateY(-1px);
-  background: var(--chrome-hover);
-  border-color: var(--chrome-border-hover);
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.56);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .santa-hero-shell .pill:not(.solid) {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
 }
 .santa-hero-shell .pill.solid {
   background: var(--cta-bg);
   color: var(--cta-ink);
   border-color: var(--cta-border);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    var(--shadow-sm),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .santa-hero-shell .pill.solid:hover {
   background: var(--cta-hover);
@@ -97,6 +110,7 @@
   margin: 0;
   color: var(--ink);
   pointer-events: none;
+  text-shadow: 0 4px 24px rgba(26, 11, 18, 0.48);
   transform: translate(var(--hero-title-x), var(--hero-title-y));
 }
 .santa-hero-shell .santa {
@@ -107,12 +121,8 @@
   width: min(680px, 72%);
   aspect-ratio: 1 / 1.1;
   z-index: 2;
-  filter: drop-shadow(0 26px 34px rgba(43, 43, 43, 0.22))
-    drop-shadow(0 6px 12px rgba(43, 43, 43, 0.12));
-}
-.santa-hero-shell[data-theme="red"] .santa {
-  filter: drop-shadow(0 28px 36px rgba(60, 8, 10, 0.38))
-    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.22));
+  filter: drop-shadow(0 28px 36px rgba(26, 11, 18, 0.48))
+    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.28));
 }
 .santa-hero-shell .santa model-viewer {
   position: absolute;
@@ -161,13 +171,13 @@
   text-underline-offset: 4px;
 }
 .santa-hero-shell .gift {
-  --gift-body: #cc2529;
-  --gift-side: #a81d20;
-  --gift-lid: #df3a3e;
-  --gift-rim: rgba(255, 255, 255, 0.45);
-  --gift-ribbon: #fbf8f2;
-  --gift-bow-trim: #f2b705;
-  --gift-caption: #2b2b2b;
+  --gift-body: #DC2626;
+  --gift-side: #9B1C1C;
+  --gift-lid: #EF4444;
+  --gift-rim: #1A0B12;
+  --gift-ribbon: #FACC15;
+  --gift-bow-trim: #1A0B12;
+  --gift-caption: #FFFFFF;
   position: absolute;
   left: 17%;
   top: 53%;
@@ -175,15 +185,6 @@
   text-decoration: none;
   color: var(--gift-caption);
   transition: transform 0.22s ease;
-}
-.santa-hero-shell[data-theme="red"] .gift {
-  --gift-body: #9e181b;
-  --gift-side: #7c1114;
-  --gift-lid: #df3236;
-  --gift-rim: #fbf8f2;
-  --gift-ribbon: #ffffff;
-  --gift-bow-trim: #f2b705;
-  --gift-caption: #ffffff;
 }
 .santa-hero-shell .gift-figure {
   margin: 0;
@@ -195,11 +196,8 @@
 .santa-hero-shell .gift-box-svg {
   width: 64px;
   height: 64px;
-  filter: drop-shadow(0 8px 16px rgba(43, 43, 43, 0.22));
+  filter: drop-shadow(0 10px 18px rgba(26, 11, 18, 0.45));
   transition: transform 0.22s ease;
-}
-.santa-hero-shell[data-theme="red"] .gift-box-svg {
-  filter: drop-shadow(0 10px 18px rgba(60, 8, 10, 0.42));
 }
 .santa-hero-shell .gift-lid-group {
   transform-origin: 32px 24px;
@@ -233,7 +231,9 @@
   border: 1px solid var(--hero-cta-border);
   background: var(--hero-cta-bg);
   color: var(--hero-cta-ink);
-  box-shadow: var(--shadow-soft);
+  box-shadow:
+    var(--shadow-soft),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
   cursor: pointer;
   transition: transform 0.2s, background 0.18s;
   text-decoration: none;
@@ -251,20 +251,8 @@
   height: 80%;
   border: 1px solid var(--line);
   border-radius: 50%;
-  opacity: 0;
-  transition: opacity 0.5s;
-  pointer-events: none;
-}
-.santa-hero-shell[data-theme="red"] .orbit {
   opacity: 1;
-}
-.santa-hero-shell .toggle {
-  position: fixed;
-  right: 20px;
-  bottom: 16px;
-  padding: 8px 14px;
-  font-size: 13px;
-  z-index: 10;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .santa-hero-shell .santa model-viewer {
@@ -294,7 +282,11 @@
     width: 90%;
   }
   .santa-hero-shell nav {
-    left: 20px;
-    right: 20px;
+    left: 16px;
+    right: 16px;
+  }
+  .santa-hero-shell .pill {
+    padding: 8px 14px;
+    font-size: 13px;
   }
 }

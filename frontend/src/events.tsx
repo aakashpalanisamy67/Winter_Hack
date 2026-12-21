@@ -122,12 +122,49 @@ export function Form({
       }}
     >
       {children}
-      <button disabled={busy} className={confirm ? "error" : "btn dark"}>
+      <button disabled={busy} className={confirm ? "btn-destructive" : "btn dark"}>
         {busy ? "Working…" : label}
       </button>
       {message && (
-        <span role="status" className={message === success ? "" : "error"}>
-          {message}
+        <span
+          role="status"
+          className={
+            message === success
+              ? "status-banner status-banner--success"
+              : "error status-banner status-banner--error"
+          }
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            {message === success ? (
+              <>
+                <circle cx="8" cy="8" r="7" stroke="#FACC15" strokeWidth="1.75" />
+                <path
+                  d="M5 8.2l2 2 4-4.2"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </>
+            ) : (
+              <>
+                <circle cx="8" cy="8" r="7" stroke="#DC2626" strokeWidth="1.75" />
+                <path
+                  d="M8 4.5v4M8 11.2v.3"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </>
+            )}
+          </svg>
+          <span>{message}</span>
         </span>
       )}
       {confirm && (
@@ -135,7 +172,11 @@ export function Form({
           <h3>{label}?</h3>
           <p>{confirm}</p>
           <div className="row mt-5">
-            <button type="button" onClick={() => modal.current?.close()}>
+            <button
+              type="button"
+              className="btn outline"
+              onClick={() => modal.current?.close()}
+            >
               Cancel
             </button>
             <button
@@ -403,12 +444,17 @@ function CalendarField({
             const day = i + 1;
             const iso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
             const disabled = iso < minDate;
+            const isToday = iso === utcTodayIso();
             return (
               <button
                 key={iso}
                 type="button"
                 disabled={disabled}
-                className={"cal-day" + (draft === iso ? " selected" : "")}
+                className={
+                  "cal-day" +
+                  (draft === iso ? " selected" : "") +
+                  (isToday ? " today" : "")
+                }
                 onClick={() => setDraft(iso)}
               >
                 {day}
@@ -417,7 +463,11 @@ function CalendarField({
           })}
         </div>
         <div className="row mt-4">
-          <button type="button" onClick={() => dialogRef.current?.close()}>
+          <button
+            type="button"
+            className="btn outline"
+            onClick={() => dialogRef.current?.close()}
+          >
             Cancel
           </button>
           <button
@@ -488,63 +538,68 @@ function EventForm({
       }}
     >
       <small>* Required fields</small>
-      <Field
-        name="title"
-        label="Event name"
-        placeholder="e.g. Winter Office Secret Santa"
-        value={event?.title}
-        max={80}
-      />
-      <Field
-        name="description"
-        type="area"
-        label="Description (optional)"
-        placeholder="Share theme, delivery details, or gift exchange notes"
-        value={event?.description}
-        max={600}
-        optional
-      />
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="form-section">
+        <span className="form-section-caption">Basics</span>
         <Field
-          name="currency"
-          label="Currency"
-          choices={["INR", "USD", "EUR", "GBP", "CAD", "AUD", "NZD"]}
-          value={currency}
-          onInput={(nextCur) => {
-            setCurrency(nextCur);
-            if (!event) {
-              const nextPreset = BUDGET_PRESETS[nextCur] || BUDGET_PRESETS.USD;
-              setMinimum("0");
-              setMaximum(String(nextPreset.max));
-            }
-          }}
+          name="title"
+          label="Event name"
+          placeholder="e.g. Winter Office Secret Santa"
+          value={event?.title}
+          max={80}
         />
-        <div>
-          <div className="range-header">
-            <label htmlFor="capacity-slider">
-              Participant limit
-              <span className="required" aria-hidden="true" />
-            </label>
-            <span className="range-badge">{capacity} participants</span>
-          </div>
-          <input
-            id="capacity-slider"
-            name="capacity"
-            type="range"
-            min={2}
-            max={50}
-            value={capacity}
-            className="single-slider"
-            style={{
-              background: `linear-gradient(to right, var(--slider-fill) ${capPct}%, var(--slider-track) ${capPct}%)`,
+        <Field
+          name="description"
+          type="area"
+          label="Description (optional)"
+          placeholder="Share theme, delivery details, or gift exchange notes"
+          value={event?.description}
+          max={600}
+          optional
+        />
+        <div className="grid sm:grid-cols-2 gap-4">
+          <Field
+            name="currency"
+            label="Currency"
+            choices={["INR", "USD", "EUR", "GBP", "CAD", "AUD", "NZD"]}
+            value={currency}
+            onInput={(nextCur) => {
+              setCurrency(nextCur);
+              if (!event) {
+                const nextPreset = BUDGET_PRESETS[nextCur] || BUDGET_PRESETS.USD;
+                setMinimum("0");
+                setMaximum(String(nextPreset.max));
+              }
             }}
-            onChange={(e) => setCapacity(Number(e.currentTarget.value))}
           />
+          <div>
+            <div className="range-header">
+              <label htmlFor="capacity-slider">
+                Participant limit
+                <span className="required" aria-hidden="true" />
+              </label>
+              <span className="range-badge">{capacity} participants</span>
+            </div>
+            <input
+              id="capacity-slider"
+              name="capacity"
+              type="range"
+              min={2}
+              max={50}
+              value={capacity}
+              className="single-slider"
+              style={{
+                background: `linear-gradient(to right, var(--c-glow-1) ${capPct}%, var(--slider-track) ${capPct}%)`,
+              }}
+              onChange={(e) => setCapacity(Number(e.currentTarget.value))}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="stack gap-2">
-        <span className="font-semibold">Budget range ({currency})</span>
+      <div className="form-section">
+        <span className="form-section-caption">Budget</span>
+        <div className="stack gap-2">
+          <span className="font-semibold">Budget range ({currency})</span>
         <div className="dual-slider-box">
           <div className="dual-track">
             <div
@@ -552,11 +607,23 @@ function EventForm({
               style={{ left: `${minPct}%`, width: `${Math.max(0, maxPct - minPct)}%` }}
             />
           </div>
-          <span className="dual-thumb-badge" style={{ left: `${minPct}%` }}>
+          <span
+            className="dual-thumb-badge"
+            style={{
+              left: `${minPct}%`,
+              transform: `translateX(-${minPct}%)`,
+            }}
+          >
             {sym}
             {minNum.toLocaleString()}
           </span>
-          <span className="dual-thumb-badge" style={{ left: `${maxPct}%` }}>
+          <span
+            className="dual-thumb-badge"
+            style={{
+              left: `${maxPct}%`,
+              transform: `translateX(-${maxPct}%)`,
+            }}
+          >
             {sym}
             {maxNum.toLocaleString()}
           </span>
@@ -620,33 +687,37 @@ function EventForm({
           </label>
         </div>
       </div>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        <CalendarField
-          name="deadline"
-          label="Registration deadline (UTC)"
-          value={deadline}
-          minDate={today}
-          onChange={setDeadline}
-        />
-        <CalendarField
-          name="date"
-          label="Gift exchange date"
-          value={date}
-          minDate={
-            deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline >= today
-              ? deadline
-              : today
-          }
-          onChange={setDate}
-        />
       </div>
-      {deadline && <CutoffBadge deadline={deadline} />}
-      {dateError && (
-        <span role="alert" className="error">
-          {dateError}
-        </span>
-      )}
+
+      <div className="form-section">
+        <span className="form-section-caption">Dates</span>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <CalendarField
+            name="deadline"
+            label="Registration deadline (UTC)"
+            value={deadline}
+            minDate={today}
+            onChange={setDeadline}
+          />
+          <CalendarField
+            name="date"
+            label="Gift exchange date"
+            value={date}
+            minDate={
+              deadline && /^\d{4}-\d{2}-\d{2}$/.test(deadline) && deadline >= today
+                ? deadline
+                : today
+            }
+            onChange={setDate}
+          />
+        </div>
+        {deadline && <CutoffBadge deadline={deadline} />}
+        {dateError && (
+          <span role="alert" className="error">
+            {dateError}
+          </span>
+        )}
+      </div>
     </Form>
   );
 }
@@ -671,26 +742,41 @@ export function Create() {
         </section>
         <aside className="panel" aria-label="Event creation guide">
           <h3>How your exchange works</h3>
-          <div className="preview-card">
-            <strong>1. Private invite link & QR</strong>
-            <small>
-              After creating, you’ll get a private 16-character code, scannable
-              QR, and WhatsApp share button.
-            </small>
+          <div className="guide-step">
+            <span className="guide-step-num guide-step-num--red" aria-hidden="true">
+              1
+            </span>
+            <div className="guide-step-body">
+              <strong>Private invite link &amp; QR</strong>
+              <small>
+                After creating, you’ll get a private 16-character code,
+                scannable QR, and WhatsApp share button.
+              </small>
+            </div>
           </div>
-          <div className="preview-card">
-            <strong>2. Fair draw with exclusions</strong>
-            <small>
-              Add one-way or mutual pairing rules once at least 3 participants
-              have joined.
-            </small>
+          <div className="guide-step">
+            <span className="guide-step-num guide-step-num--mint" aria-hidden="true">
+              2
+            </span>
+            <div className="guide-step-body">
+              <strong>Fair draw with exclusions</strong>
+              <small>
+                Add one-way or mutual pairing rules once at least 3
+                participants have joined.
+              </small>
+            </div>
           </div>
-          <div className="preview-card">
-            <strong>3. Private match reveals</strong>
-            <small>
-              Even organizers only see their own Secret Santa recipient and
-              wishlist.
-            </small>
+          <div className="guide-step">
+            <span className="guide-step-num guide-step-num--cream" aria-hidden="true">
+              3
+            </span>
+            <div className="guide-step-body">
+              <strong>Private match reveals</strong>
+              <small>
+                Even organizers only see their own Secret Santa recipient and
+                wishlist.
+              </small>
+            </div>
           </div>
         </aside>
       </div>
@@ -815,16 +901,21 @@ export function Dashboard() {
   const [more, setMore] = useState<Page>();
   if (!data) return pending;
   const { events, next } = more ?? data;
+  const totalParticipants = events.reduce(
+    (sum, e) => sum + (Number(e.count) || 0),
+    0,
+  );
+  const todayStr = new Date().toLocaleDateString("en-CA");
+  const nextDrawDate =
+    events
+      .map((e) => e.date)
+      .filter((d): d is string => Boolean(d) && d >= todayStr)
+      .sort()[0] ?? "No upcoming draw";
+
   return (
     <>
-      <h2>My exchanges</h2>
       <div className="row mb-6">
-        <strong>
-          {next && "Showing "}
-          {events.length} {events.length === 1 ? "event" : "events"} ·{" "}
-          {events.filter((e) => e.status !== "Complete").length} active ·{" "}
-          {events.filter((e) => e.admin).length} organized
-        </strong>
+        <h2>My exchanges</h2>
         {events.length > 0 && (
           <div className="flex flex-wrap gap-3 dashboard-header-actions">
             <Link className="btn" to="/create">
@@ -836,15 +927,35 @@ export function Dashboard() {
           </div>
         )}
       </div>
+      {events.length > 0 && (
+        <section className="dash-summary-tile" aria-label="Exchanges summary">
+          <div className="dash-summary-stat">
+            <span className="bento-kicker">
+              {next ? "Showing exchanges" : "Exchanges"}
+            </span>
+            <strong className="dash-summary-value">{events.length}</strong>
+          </div>
+          <div className="dash-summary-stat">
+            <span className="bento-kicker">Participants joined</span>
+            <strong className="dash-summary-value">{totalParticipants}</strong>
+          </div>
+          <div className="dash-summary-stat">
+            <span className="bento-kicker">Next upcoming draw</span>
+            <strong className="dash-summary-value">{nextDrawDate}</strong>
+          </div>
+        </section>
+      )}
       {events.length > 0 ? (
-        <div className="grid sm:grid-cols-2 gap-4 mb-6">
+        <div
+          className={`dash-grid${events.length >= 3 ? " dash-grid--bento" : ""}`}
+        >
           {events.map((e) => {
             const cap = Math.max(1, Number(e.capacity) || 1);
             const pct = Math.min(100, Math.round((e.count / cap) * 100));
             return (
               <article key={e.id} className="panel dash-card">
                 <div className="stack gap-2">
-                  <small className="role">
+                  <small className={e.gift ? "role role-drawn" : "role role-open"}>
                     {e.admin ? "Organizer" : "Participant"} ·{" "}
                     {e.gift || "Awaiting draw"}
                   </small>
@@ -881,6 +992,13 @@ export function Dashboard() {
               </article>
             );
           })}
+          {events.length < 3 && (
+            <Link to="/create" className="panel dash-card dash-create-tile">
+              <span className="bento-kicker">New exchange</span>
+              <strong>Create your next exchange</strong>
+              <small>Start another Secret Santa group in seconds.</small>
+            </Link>
+          )}
         </div>
       ) : (
         <section className="empty-state" aria-label="No exchanges yet">
@@ -1296,7 +1414,7 @@ function StageStepper({ e }: { e: EventData }) {
         })}
       </ol>
       {!drawn && e.count < 3 && (
-        <span className="pill pill-warning" role="status">
+        <span className="info-banner" role="status">
           Need at least 3 participants before names can be drawn
         </span>
       )}
@@ -1311,7 +1429,7 @@ function ShareKit({ title, link }: { title: string; link: string }) {
     QRCode.toString(link, {
       type: "svg",
       margin: 1,
-      color: { dark: "#2b2b2b", light: "#ffffff" },
+      color: { dark: "#1A0B12", light: "#FFF3E0" },
     })
       .then((out) => {
         if (active) setSvg(out);
@@ -1412,222 +1530,265 @@ export function Exchange() {
     <>
       <Link to="/dashboard">← My exchanges</Link>
       <h2>{e.title}</h2>
-      <StageStepper e={e} />
-      <section className="panel">
-        <strong className="role">
-          {e.admin ? "Organizer" : "Participant"} · Confirmed
-        </strong>
-        <Info e={e} />
-        {e.notice && <p className="notice">{e.notice}</p>}
-        <button onClick={() => location.reload()}>Refresh event</button>
-      </section>
-      {drawn && (
-        <section className="panel">
-          <h3>Your Secret Santa</h3>
-          {!match && (
-            <p>Reveal your recipient when you’re somewhere private.</p>
-          )}
-          {match && match.assignmentVersion === e.assignmentVersion ? (
-            <div className="gift-reveal-stage">
-              <GiftRevealBox />
-              <div className={blurred ? "reveal-card-body reveal-blurred" : "reveal-card-body"}>
-                <h3>You’re giving to {match.name}</h3>
-                <Recipient wish={match.wish} />
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  className="btn outline"
-                  aria-pressed={blurred}
-                  onClick={() => setBlurred((b) => !b)}
-                >
-                  {blurred ? "Show recipient details" : "Privacy blur"}
-                </button>
-                <button onClick={() => setMatch(undefined)}>
-                  Hide recipient
-                </button>
-              </div>
-            </div>
-          ) : (
-            <Form label="Reveal my recipient" submit={() => act("/reveal")} />
-          )}
-          {done && <p>My outgoing gift · {e.gift}</p>}
-          {!done && (
-            <Form
-              label="Update gift"
-              success="Gift status updated"
-              submit={(v) => act("/gift-status", "PATCH", v)}
+      <div className="event-layout">
+        <div className="event-main">
+          <section className="panel">
+            <h3>Exchange overview</h3>
+            <strong
+              className={
+                drawn
+                  ? "role role-drawn"
+                  : e.status === "Open"
+                    ? "role role-open"
+                    : "role role-pending"
+              }
             >
-              <Field
-                key={e.gift}
-                name="gift"
-                label="My outgoing gift"
-                choices={["Assigned", "Preparing", "Ready", "Sent", "Received"]}
-                value={e.gift}
-              />
-            </Form>
-          )}
-        </section>
-      )}
-      {done && (
-        <details className="panel">
-          <summary>My wishlist</summary>
-          <Recipient wish={e.wish} />
-        </details>
-      )}
-      {!done && (
-        <Wishlist
-          wish={e.wish}
-          currency={e.currency}
-          minimum={e.minimum}
-          maximum={e.maximum}
-          save={(v) => act("/my-wishlist", "PUT", v)}
-        />
-      )}
-      {e.admin && (
-        <>
-          {!drawn && e.status === "Open" && (
-            <section className="panel">
-              <h3>Invite friends</h3>
-              <small>
-                Share this invitation privately. Anyone with it can preview the
-                event and request to join while registration is open.
-              </small>
-              <strong className="code">{e.code}</strong>
-              <ShareKit title={e.title} link={link} />
-              <Form
-                label="Close registration"
-                confirm="No more participants will be able to join."
-                submit={() => act("/close")}
-              />
-            </section>
-          )}
-          {!drawn && e.status === "Closed" && (
-            <section className="panel">
-              <h3>Registration closed</h3>
-              {e.deadline < new Date().toISOString().slice(0, 10) ? (
-                <p>Edit the event to extend the registration deadline.</p>
+              {e.admin ? "Organizer" : "Participant"} · Confirmed
+            </strong>
+            <Info e={e} />
+            {e.notice && <p className="notice">{e.notice}</p>}
+            <button onClick={() => location.reload()}>Refresh event</button>
+          </section>
+          {drawn && (
+            <section className="gift-reveal-stage">
+              <span className="bento-kicker">Secret Santa Reveal</span>
+              {match && match.assignmentVersion === e.assignmentVersion ? (
+                <>
+                  <GiftRevealBox />
+                  <div
+                    className={
+                      blurred
+                        ? "reveal-card-body reveal-blurred"
+                        : "reveal-card-body"
+                    }
+                  >
+                    <h3>You’re giving to {match.name}</h3>
+                    <Recipient wish={match.wish} />
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      className="btn outline"
+                      aria-pressed={blurred}
+                      onClick={() => setBlurred((b) => !b)}
+                    >
+                      {blurred ? "Show recipient details" : "Privacy blur"}
+                    </button>
+                    <button onClick={() => setMatch(undefined)}>
+                      Hide recipient
+                    </button>
+                  </div>
+                </>
               ) : (
-                e.manuallyClosed && (
+                <div className="reveal-unopened">
+                  <div className="reveal-mystery-mark" aria-hidden="true">
+                    ?
+                  </div>
+                  <p className="reveal-tap-note">
+                    Only you can see this · Reveal your recipient when you’re
+                    somewhere private.
+                  </p>
                   <Form
-                    label="Reopen registration"
-                    submit={() => act("/reopen")}
+                    label="Reveal my recipient"
+                    submit={() => act("/reveal")}
                   />
-                )
+                </div>
               )}
             </section>
           )}
-          <section className="panel">
-            <h3>Participants ({e.count})</h3>
-            {e.people.map((p) => (
-              <div key={p.id} className="row">
-                <span>{p.name} · Confirmed</span>
-                {!drawn && p.id !== e.owner && (
-                  <Form
-                    label="Remove"
-                    confirm={
-                      "Remove " +
-                      p.name +
-                      " and their wishlist? The old invitation will stop working. Share the new link with anyone who still needs to join."
-                    }
-                    submit={() => act("/participants/" + p.id, "DELETE")}
+          {drawn && (
+            <section className="panel panel-plain">
+              <h3>Your outgoing gift</h3>
+              {done && <p>My outgoing gift · {e.gift}</p>}
+              {!done && (
+                <Form
+                  label="Update gift"
+                  success="Gift status updated"
+                  submit={(v) => act("/gift-status", "PATCH", v)}
+                >
+                  <Field
+                    key={e.gift}
+                    name="gift"
+                    label="My outgoing gift"
+                    choices={[
+                      "Assigned",
+                      "Preparing",
+                      "Ready",
+                      "Sent",
+                      "Received",
+                    ]}
+                    value={e.gift}
                   />
-                )}
-              </div>
-            ))}
-            {!done && (
-              <>
-                <h3>Pairing restrictions</h3>
-                {e.rules.map((r) => (
-                  <div className="row" key={r.id}>
-                    {r.label}
-                    <Form
-                      label="Delete rule"
-                      submit={() => act("/restrictions/" + r.id, "DELETE")}
-                    />
+                </Form>
+              )}
+            </section>
+          )}
+          {e.admin && (
+            <>
+              {!drawn && e.status === "Open" && (
+                <section className="panel">
+                  <h3>Invite friends</h3>
+                  <small>
+                    Share this invitation privately. Anyone with it can preview
+                    the event and request to join while registration is open.
+                  </small>
+                  <strong className="code">{e.code}</strong>
+                  <ShareKit title={e.title} link={link} />
+                  <Form
+                    label="Close registration"
+                    confirm="No more participants will be able to join."
+                    submit={() => act("/close")}
+                  />
+                </section>
+              )}
+              {!drawn && e.status === "Closed" && (
+                <section className="panel panel-plain">
+                  <h3>Registration closed</h3>
+                  {e.deadline < new Date().toISOString().slice(0, 10) ? (
+                    <p>Edit the event to extend the registration deadline.</p>
+                  ) : (
+                    e.manuallyClosed && (
+                      <Form
+                        label="Reopen registration"
+                        submit={() => act("/reopen")}
+                      />
+                    )
+                  )}
+                </section>
+              )}
+              <section className="panel panel-plain">
+                <h3>Participants ({e.count})</h3>
+                {e.people.map((p) => (
+                  <div key={p.id} className="row">
+                    <span>{p.name} · Confirmed</span>
+                    {!drawn && p.id !== e.owner && (
+                      <Form
+                        label="Remove"
+                        confirm={
+                          "Remove " +
+                          p.name +
+                          " and their wishlist? The old invitation will stop working. Share the new link with anyone who still needs to join."
+                        }
+                        submit={() => act("/participants/" + p.id, "DELETE")}
+                      />
+                    )}
                   </div>
                 ))}
-                {!drawn &&
-                  (e.count < 2 ? (
-                    <p>
-                      Invite at least one more person to set restrictions or
-                      draw names.
-                    </p>
-                  ) : (
-                    <>
-                      <Form
-                        label="Add restriction"
-                        success="Restriction added"
-                        submit={(v) => act("/restrictions", "POST", v)}
-                      >
-                        {["giver", "recipient"].map((k) => (
-                          <label key={k}>
-                            {k === "giver" ? "Giver" : "Cannot give to"}
-                            <select
-                              name={k}
-                              defaultValue={e.people[k === "giver" ? 0 : 1]?.id}
-                            >
-                              {e.people.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ))}
-                        <Field
-                          name="direction"
-                          label="Apply rule"
-                          choices={["One way", "Both ways"]}
-                        />
-                      </Form>
-                      <Form
-                        label="Draw names"
-                        confirm="This closes registration and privately assigns everyone a recipient. You cannot draw twice."
-                        submit={() => act("/draw")}
-                      />
-                    </>
-                  ))}
-              </>
-            )}
-            {drawn && (
-              <>
-                <h3>Gift progress</h3>
-                {Object.entries(e.summary).map(([k, v]) => (
-                  <p key={k}>
-                    {k} · {v}
-                  </p>
-                ))}
                 {!done && (
-                  <Form
-                    label="Complete event"
-                    confirm="This freezes gift updates and participation."
-                    submit={() => act("/complete")}
-                  />
+                  <>
+                    <h3>Pairing restrictions</h3>
+                    {e.rules.map((r) => (
+                      <div className="row" key={r.id}>
+                        {r.label}
+                        <Form
+                          label="Delete rule"
+                          submit={() => act("/restrictions/" + r.id, "DELETE")}
+                        />
+                      </div>
+                    ))}
+                    {!drawn &&
+                      (e.count < 2 ? (
+                        <p>
+                          Invite at least one more person to set restrictions or
+                          draw names.
+                        </p>
+                      ) : (
+                        <>
+                          <Form
+                            label="Add restriction"
+                            success="Restriction added"
+                            submit={(v) => act("/restrictions", "POST", v)}
+                          >
+                            {["giver", "recipient"].map((k) => (
+                              <label key={k}>
+                                {k === "giver" ? "Giver" : "Cannot give to"}
+                                <select
+                                  name={k}
+                                  defaultValue={
+                                    e.people[k === "giver" ? 0 : 1]?.id
+                                  }
+                                >
+                                  {e.people.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            ))}
+                            <Field
+                              name="direction"
+                              label="Apply rule"
+                              choices={["One way", "Both ways"]}
+                            />
+                          </Form>
+                          <Form
+                            label="Draw names"
+                            confirm="This closes registration and privately assigns everyone a recipient. You cannot draw twice."
+                            submit={() => act("/draw")}
+                          />
+                        </>
+                      ))}
+                  </>
                 )}
-              </>
-            )}
-          </section>
-          {!drawn && (
-            <details className="panel">
-              <summary>Edit event</summary>
-              <EventForm event={e} submit={(v) => act("", "PATCH", v)} />
-              <Form
-                label="Delete event"
-                confirm="Delete the exchange and its wishlists? You cannot undo this in the app."
-                submit={() => act("", "DELETE")}
-              />
+                {drawn && (
+                  <>
+                    <h3>Gift progress</h3>
+                    {Object.entries(e.summary).map(([k, v]) => (
+                      <p key={k}>
+                        {k} · {v}
+                      </p>
+                    ))}
+                    {!done && (
+                      <Form
+                        label="Complete event"
+                        confirm="This freezes gift updates and participation."
+                        submit={() => act("/complete")}
+                      />
+                    )}
+                  </>
+                )}
+              </section>
+              {!drawn && (
+                <details className="panel panel-plain">
+                  <summary>Edit event</summary>
+                  <EventForm event={e} submit={(v) => act("", "PATCH", v)} />
+                  <Form
+                    label="Delete event"
+                    confirm="Delete the exchange and its wishlists? You cannot undo this in the app."
+                    submit={() => act("", "DELETE")}
+                  />
+                </details>
+              )}
+            </>
+          )}
+          {!e.admin && !done && (
+            <Form
+              label="Leave event"
+              confirm="Your wishlist will be removed. Existing matches may need to change."
+              submit={() => act("/dropout")}
+            />
+          )}
+        </div>
+        <aside className="event-aside">
+          <StageStepper e={e} />
+          {done && (
+            <details className="panel panel-plain">
+              <summary>My wishlist</summary>
+              <Recipient wish={e.wish} />
             </details>
           )}
-        </>
-      )}
-      {!e.admin && !done && (
-        <Form
-          label="Leave event"
-          confirm="Your wishlist will be removed. Existing matches may need to change."
-          submit={() => act("/dropout")}
-        />
-      )}
+          {!done && (
+            <Wishlist
+              wish={e.wish}
+              currency={e.currency}
+              minimum={e.minimum}
+              maximum={e.maximum}
+              save={(v) => act("/my-wishlist", "PUT", v)}
+            />
+          )}
+        </aside>
+      </div>
     </>
   );
 }
